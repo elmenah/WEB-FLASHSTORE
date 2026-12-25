@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabaseCliente';
 import { useNavigate } from 'react-router-dom';
 
@@ -57,6 +57,8 @@ const Dashboard = () => {
   const [pendingGifts, setPendingGifts] = useState([]);
   const [historialLoading, setHistorialLoading] = useState(false);
   const [pendientesLoading, setPendientesLoading] = useState(false);
+  const [sendingItemId, setSendingItemId] = useState(null);
+  const pendingGiftRequest = useRef(false);
   const [marcarFechaItem, setMarcarFechaItem] = useState(null);
   const [marcarFechaValue, setMarcarFechaValue] = useState('');
 
@@ -281,9 +283,12 @@ const Dashboard = () => {
   };
 
   const enviarRegaloDesdePendiente = async (item) => {
+    if (pendingGiftRequest.current) return;
     const epicName = item.pedidos?.username_fortnite;
     if (!epicName || !item.offer_id) { setBotMsg('Este item no tiene usuario Fortnite u offer_id'); return; }
     if (!confirm(`¿Enviar "${item.nombre_producto}" a ${epicName}?`)) return;
+    pendingGiftRequest.current = true;
+    setSendingItemId(String(item.id));
     setBotMsg('');
     try {
       const data = await botFetch('/api/bot/regalar', {
@@ -295,16 +300,19 @@ const Dashboard = () => {
           item_id: String(item.id),
         }),
       });
-      if (data.success) {
-        setBotMsg(`✓ Regalo enviado a ${epicName}: ${item.nombre_producto}`);
+      if (data.success || data.already_delivered) {
+        setPendingGifts(current => current.filter(pending => String(pending.id) !== String(item.id)));
+        setBotMsg(data.already_delivered ? 'Este ítem ya estaba registrado como entregado' : `✓ Regalo enviado a ${epicName}: ${item.nombre_producto}`);
         const botNombrePend = botStats.find(b => b.account_id === selectedBotId)?.display_name;
-        await sincronizarGifts(selectedBotId, botNombrePend);
-        await Promise.all([cargarPendientes(), cargarHistorialGifts(), cargarBotStats()]);
+        await Promise.all([cargarPendientes(), cargarHistorialGifts(), cargarBotStats(), sincronizarGifts(selectedBotId, botNombrePend)]);
       } else {
         setBotMsg(`Error: ${data.error}`);
       }
     } catch (e) {
       setBotMsg('Error enviando regalo');
+    } finally {
+      pendingGiftRequest.current = false;
+      setSendingItemId(null);
     }
   };
 
@@ -327,6 +335,7 @@ const Dashboard = () => {
         body: JSON.stringify({ item_id: marcarFechaItem.id, delivered_at: deliveredAt }),
       });
       if (!data?.success) { setBotMsg(`Error: ${data?.error || 'no se pudo marcar como entregado'}`); return; }
+      setPendingGifts(current => current.filter(item => String(item.id) !== String(marcarFechaItem.id)));
       setBotMsg(`✓ Marcado como entregado: ${marcarFechaItem.nombre_producto}`);
       setMarcarFechaItem(null);
       await Promise.all([cargarPendientes(), cargarHistorialGifts()]);
@@ -345,9 +354,11 @@ const Dashboard = () => {
         .not('offer_id', 'is', null)
         .order('delivered_at', { ascending: false, nullsFirst: false })
         .limit(30);
-      if (!error) setGiftHistory(data || []);
+      if (error) throw error;
+      setGiftHistory(data || []);
     } catch (e) {
       console.error('Error cargando historial:', e);
+      setBotMsg(`No se pudo actualizar el historial: ${e.message}`);
     } finally {
       setHistorialLoading(false);
     }
@@ -359,12 +370,14 @@ const Dashboard = () => {
       const { data, error } = await supabase
         .from('pedido_items')
         .select('id, nombre_producto, bot_gift_attempts, offer_id, pavos, pedidos!inner(id, username_fortnite, estado)')
-        .eq('entregado', false)
+        .or('entregado.eq.false,entregado.is.null')
         .not('offer_id', 'is', null)
         .eq('pedidos.estado', 'Pagado');
-      if (!error) setPendingGifts(data || []);
+      if (error) throw error;
+      setPendingGifts(data || []);
     } catch (e) {
       console.error('Error cargando pendientes:', e);
+      setBotMsg(`No se pudo actualizar la lista de pendientes: ${e.message}`);
     } finally {
       setPendientesLoading(false);
     }
@@ -377,6 +390,17 @@ const Dashboard = () => {
     if (tabComando === 'historial') cargarHistorialGifts();
     if (tabComando === 'pendientes') cargarPendientes();
   }, [tabComando, selectedBotId]);
+
+  useEffect(() => {
+    if (tabActivo !== 'bot' || !isAdmin || !['historial', 'pendientes'].includes(tabComando)) return;
+    const interval = setInterval(() => {
+      if (!pendingGiftRequest.current) {
+        cargarPendientes();
+        cargarHistorialGifts();
+      }
+    }, 30_000);
+    return () => clearInterval(interval);
+  }, [tabActivo, isAdmin, tabComando]);
 
   useEffect(() => {
     if (tabActivo === 'bot' && isAdmin) cargarBotStats();
@@ -1374,12 +1398,14 @@ const Dashboard = () => {
                                 <div className="flex gap-1.5 shrink-0">
                                   <button
                                     onClick={() => enviarRegaloDesdePendiente(item)}
-                                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition whitespace-nowrap"
+                                    disabled={sendingItemId !== null}
+                                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition whitespace-nowrap disabled:opacity-50"
                                   >
-                                    Enviar
+                                    {sendingItemId === String(item.id) ? 'Enviando…' : 'Enviar'}
                                   </button>
                                   <button
                                     onClick={() => abrirMarcarFecha(item)}
+                                    disabled={sendingItemId !== null}
                                     title="Marcar como ya entregado (no envía el regalo)"
                                     className="px-3 py-1.5 bg-green-700/60 hover:bg-green-700 text-green-300 text-xs font-semibold rounded-lg border border-green-600/40 transition whitespace-nowrap"
                                   >

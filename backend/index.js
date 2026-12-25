@@ -35,8 +35,151 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 // ==========================================
 const BOT_URL = process.env.BOT_URL || 'http://localhost:8000';
 const BOT_SECRET = process.env.BOT_SECRET || '';
+const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL || 'https://n8n.centralflash.me/webhook/6af3459f-1379-4c41-a4e4-04acb0cf9c9d';
 const MERCADOPAGO_WEBHOOK_SECRET = process.env.MERCADOPAGO_WEBHOOK_SECRET || '';
 const ZENOBANK_WEBHOOK_SECRET = process.env.ZENOBANK_WEBHOOK_SECRET || '';
+const MAX_GIFT_ATTEMPTS = 5;
+const GIFT_SCAN_INTERVAL_MS = 5 * 60 * 1000;
+const processingItems = new Set();
+const uncertainItems = new Set();
+const confirmedGifts = new Map();
+let giftScanRunning = false;
+let giftScanCursor = null;
+
+async function notifyN8n(payload) {
+    try {
+        const response = await fetch(N8N_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(8_000),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        await response.body?.cancel();
+        console.log('[N8N] Aviso aceptado por el webhook');
+    } catch (error) {
+        console.error('[N8N] No se pudo confirmar el aviso:', error.message);
+    }
+}
+
+async function recordGiftDelivery(itemId, delivery) {
+    const { data, error } = await supabase.from('pedido_items')
+        .update({ entregado: true, delivered_at: delivery.deliveredAt })
+        .eq('id', itemId)
+        .select('id, entregado, delivered_at')
+        .single();
+    if (error) throw error;
+    if (!data || String(data.id) !== itemId || data.entregado !== true || !data.delivered_at) {
+        throw new Error('Supabase no confirmó la actualización del ítem entregado');
+    }
+    confirmedGifts.delete(itemId);
+    uncertainItems.delete(itemId);
+    console.log(`[Bot] Entrega registrada en pedido_items para ítem ${itemId}`);
+    await notifyN8n(delivery.notification);
+    return {
+        status: 200,
+        body: { ...delivery.result, item_id: itemId, delivery_recorded: true, delivered_at: data.delivered_at },
+    };
+}
+
+async function sendGift(payload, { automatic = false, countFailure = false } = {}) {
+    const itemId = payload.item_id == null ? null : String(payload.item_id);
+    if (processingItems.has(itemId)) {
+        return { status: 409, body: { error: 'El regalo de este pedido ya se está procesando' } };
+    }
+    if (uncertainItems.has(itemId) && !confirmedGifts.has(itemId)) {
+        return { status: 409, body: { error: 'Revisa si el regalo llegó antes de volver a enviarlo' } };
+    }
+    if (itemId) processingItems.add(itemId);
+
+    try {
+        if (confirmedGifts.has(itemId)) {
+            return await recordGiftDelivery(itemId, confirmedGifts.get(itemId));
+        }
+        let item;
+        if (itemId) {
+            const fields = automatic
+                ? 'entregado, delivered_at, nombre_producto, pavos, bot_gift_attempts, pedidos!inner(id, estado)'
+                : 'entregado, delivered_at, nombre_producto, pavos, pedidos(id)';
+            const { data, error } = await supabase.from('pedido_items').select(fields).eq('id', itemId).maybeSingle();
+            if (error) throw error;
+            if (!data) return { status: 404, body: { error: 'Ítem del pedido no encontrado' } };
+            item = data;
+            if (item.entregado) {
+                return { status: 409, body: { error: 'El ítem ya fue entregado', already_delivered: true, delivery_recorded: true, item_id: itemId, delivered_at: item.delivered_at } };
+            }
+            if (automatic && (item.pedidos.estado !== 'Pagado' || item.bot_gift_attempts >= MAX_GIFT_ATTEMPTS)) {
+                return { status: 409, body: { error: 'El ítem no cumple los requisitos para el envío automático' } };
+            }
+        }
+
+        let response;
+        let body;
+        try {
+            response = await fetch(`${BOT_URL}/regalar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Bot-Secret': BOT_SECRET },
+                body: JSON.stringify(itemId ? { ...payload, item_id: itemId } : payload),
+            });
+            body = await response.json();
+            if (!body || typeof body !== 'object') throw new Error('Respuesta inválida del bot');
+        } catch (error) {
+            if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code)) {
+                console.error('[Bot] No se pudo conectar al bot:', error.cause.code);
+                return { status: 503, body: { error: 'Bot no disponible' } };
+            }
+            if (itemId) uncertainItems.add(itemId);
+            console.error(`[Bot] Resultado de envío desconocido para ítem ${itemId}:`, error.message);
+            return { status: 503, body: { error: 'No se pudo confirmar el envío. Verifica si el regalo llegó antes de reintentar' } };
+        }
+
+        if (response.ok && body.success) {
+            const deliveredAt = new Date();
+            const notification = {
+                producto: item?.nombre_producto || payload.nombre_producto || payload.offer_id,
+                usuario_fortnite: payload.epic_name,
+                pavos: body.price_vbucks ?? payload.price_vbucks ?? item?.pavos ?? 0,
+                pedido_id: item?.pedidos?.id ? String(item.pedidos.id).slice(0, 8) : '',
+                delivered_at: deliveredAt.toLocaleString('es-CL', { timeZone: 'America/Santiago' }),
+                via: automatic ? (countFailure ? 'Automático (scanner)' : 'Automático (pago)') : 'Manual (admin)',
+            };
+            if (itemId) {
+                uncertainItems.add(itemId);
+                const delivery = { deliveredAt: deliveredAt.toISOString(), notification, result: body };
+                confirmedGifts.set(itemId, delivery);
+                return await recordGiftDelivery(itemId, delivery);
+            }
+            await notifyN8n(notification);
+            console.log(`[Bot] Regalo enviado. Ítem del pedido: ${itemId || 'sin pedido'}`);
+        } else {
+            const message = String(body.error || '');
+            if (itemId && (response.status === 502 || response.status === 504 || /timeout enviando regalo/i.test(message) || !message)) {
+                uncertainItems.add(itemId);
+            }
+            if (countFailure && item && /no es amigo|no encontrado en epic games|user.*not found/i.test(message)) {
+                const { error } = await supabase.from('pedido_items')
+                    .update({ bot_gift_attempts: (item.bot_gift_attempts || 0) + 1 })
+                    .eq('id', itemId);
+                if (error) throw error;
+            }
+        }
+        return { status: response.status, body };
+    } catch (error) {
+        console.error(`[Bot] Error procesando ítem ${itemId}:`, error.message);
+        if (confirmedGifts.has(itemId)) {
+            return { status: 500, body: {
+                error: 'El regalo fue enviado, pero falló el registro de entrega. Se reintentará guardar automáticamente. No vuelvas a enviar el regalo.',
+                gift_sent: true, delivery_recorded: false, item_id: itemId,
+            } };
+        }
+        const message = uncertainItems.has(itemId)
+            ? 'No se pudo registrar la entrega. Verifica si el regalo llegó antes de reintentar'
+            : 'No se pudo consultar o actualizar el pedido';
+        return { status: 500, body: { error: message } };
+    } finally {
+        if (itemId) processingItems.delete(itemId);
+    }
+}
 
 async function triggerBotGifts(orderId) {
     try {
@@ -57,7 +200,7 @@ async function triggerBotGifts(orderId) {
             return;
         }
 
-        const fortniteItems = (pedido.pedido_items || []).filter(item => item.offer_id);
+        const fortniteItems = (pedido.pedido_items || []).filter(item => item.offer_id && !item.entregado);
         if (fortniteItems.length === 0) {
             console.log(`[Bot] Pedido ${orderId} sin items de Fortnite con offer_id`);
             return;
@@ -66,38 +209,74 @@ async function triggerBotGifts(orderId) {
         console.log(`[Bot] Enviando ${fortniteItems.length} regalo(s) a ${epicName} (pedido ${orderId})`);
 
         for (const item of fortniteItems) {
-            try {
-                const response = await fetch(`${BOT_URL}/regalar`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Bot-Secret': BOT_SECRET,
-                    },
-                    body: JSON.stringify({
-                        epic_name: epicName,
-                        offer_id: item.offer_id,
-                        item_id: String(item.id),
-                        price_vbucks: item.pavos || 0,
-                    }),
-                });
-
-                const result = await response.json();
-
-                if (response.ok && result.success) {
-                    console.log(`[Bot] Regalo enviado a ${epicName}: ${item.nombre_producto}`);
-                    await supabase
-                        .from('pedido_items')
-                        .update({ entregado: true })
-                        .eq('id', item.id);
-                } else {
-                    console.error(`[Bot] Error enviando regalo ${item.nombre_producto}: ${result.error}`);
-                }
-            } catch (e) {
-                console.error(`[Bot] Error llamando al bot para item ${item.id}:`, e.message);
+            const { body } = await sendGift({
+                epic_name: epicName,
+                offer_id: item.offer_id,
+                item_id: String(item.id),
+                price_vbucks: item.pavos || 0,
+            }, { automatic: true });
+            if (!body.success) {
+                console.error(`[Bot] Error enviando regalo ${item.nombre_producto}: ${body.error}`);
             }
         }
     } catch (e) {
         console.error('[Bot] Error en triggerBotGifts:', e.message);
+    }
+}
+
+async function scanAndRetryPendingGifts() {
+    if (giftScanRunning) return;
+    giftScanRunning = true;
+    try {
+        for (const itemId of confirmedGifts.keys()) {
+            const result = await sendGift({ item_id: itemId });
+            if (!result.body.success) console.error(`[BotLog][RETRY_SCAN] Registro pendiente para ítem ${itemId}: ${result.body.error}`);
+        }
+        const healthResponse = await fetch(`${BOT_URL}/health`, { signal: AbortSignal.timeout(10_000) });
+        if (!healthResponse.ok) throw new Error(`Error consultando el estado del bot (${healthResponse.status})`);
+        const health = await healthResponse.json();
+        if (!(health.bots_online > 0)) {
+            console.log('[BotLog][RETRY_SCAN] No hay bots online');
+            return;
+        }
+
+        let query = supabase.from('pedido_items')
+            .select('id, nombre_producto, offer_id, pavos, pedidos!inner(estado, username_fortnite)')
+            .not('offer_id', 'is', null)
+            .neq('offer_id', '')
+            .or(`and(or(entregado.eq.false,entregado.is.null),or(bot_gift_attempts.lt.${MAX_GIFT_ATTEMPTS},bot_gift_attempts.is.null))`)
+            .eq('pedidos.estado', 'Pagado')
+            .not('pedidos.username_fortnite', 'is', null)
+            .neq('pedidos.username_fortnite', 'N/A');
+        if (giftScanCursor !== null) query = query.gt('id', giftScanCursor);
+        const { data: items, error } = await query.order('id').limit(10);
+        if (error) throw error;
+
+        console.log(`[BotLog][RETRY_SCAN] ${items.length} ítem(s) pendientes en este lote`);
+        for (const item of items) {
+            const previousCursor = giftScanCursor;
+            giftScanCursor = item.id;
+            const epicName = item.pedidos.username_fortnite.trim();
+            if (!epicName) continue;
+            const { body } = await sendGift({
+                epic_name: epicName,
+                offer_id: item.offer_id,
+                item_id: String(item.id),
+                price_vbucks: item.pavos || 0,
+            }, { automatic: true, countFailure: true });
+            if (!body.success) {
+                console.log(`[BotLog][RETRY_SCAN] Ítem ${item.id}: ${body.error}`);
+                if (/gift_limit_reached|No hay bots online|Bot no disponible/i.test(body.error || '')) {
+                    giftScanCursor = previousCursor;
+                    return;
+                }
+            }
+        }
+        if (items.length < 10) giftScanCursor = null;
+    } catch (error) {
+        console.error('[BotLog][RETRY_SCAN] Error en el escaneo:', error.message);
+    } finally {
+        giftScanRunning = false;
     }
 }
 
@@ -754,9 +933,14 @@ async function verifyAdmin(req, res) {
 // Marcar/desmarcar un item de pedido como entregado (service key: evita RLS).
 app.post('/api/pedidos/marcar-entregado', async (req, res) => {
     if (!await verifyAdmin(req, res)) return;
+    const { item_id, delivered_at, entregado } = req.body || {};
+    if (!item_id) return res.status(400).json({ error: 'item_id requerido' });
+    const itemId = String(item_id);
+    if (processingItems.has(itemId)) {
+        return res.status(409).json({ error: 'El regalo de este pedido ya se está procesando' });
+    }
+    processingItems.add(itemId);
     try {
-        const { item_id, delivered_at, entregado } = req.body || {};
-        if (!item_id) return res.status(400).json({ error: 'item_id requerido' });
         const nuevoEstado = entregado === false ? false : true;
         const update = { entregado: nuevoEstado };
         if (nuevoEstado) {
@@ -765,13 +949,19 @@ app.post('/api/pedidos/marcar-entregado', async (req, res) => {
         const { data, error } = await supabase
             .from('pedido_items')
             .update(update)
-            .eq('id', item_id)
+            .eq('id', itemId)
             .select('id');
         if (error) return res.status(500).json({ error: error.message });
         if (!data || data.length === 0) return res.status(404).json({ error: 'Item no encontrado' });
+        if (nuevoEstado) {
+            uncertainItems.delete(itemId);
+            confirmedGifts.delete(itemId);
+        }
         res.json({ success: true, id: data[0].id });
     } catch (e) {
         res.status(500).json({ error: e.message });
+    } finally {
+        processingItems.delete(itemId);
     }
 });
 
@@ -901,14 +1091,8 @@ app.post('/api/bot/remove-friend/:accountId', async (req, res) => {
 
 app.post('/api/bot/regalar', async (req, res) => {
     if (!await verifyAdmin(req, res)) return;
-    try {
-        const r = await fetch(`${BOT_URL}/regalar`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Bot-Secret': BOT_SECRET },
-            body: JSON.stringify(req.body)
-        });
-        res.json(await r.json());
-    } catch (e) { res.status(503).json({ error: 'Bot no disponible' }); }
+    const { status, body } = await sendGift(req.body || {});
+    res.status(status).json(body);
 });
 
 app.post('/api/bot/sync-gifts/:accountId', async (req, res) => {
@@ -1007,13 +1191,9 @@ app.get('/api/bot/logs', async (req, res) => {
 // POST /api/bot/retry-pending — dispara manualmente el escáner de pedidos pendientes
 app.post('/api/bot/retry-pending', async (req, res) => {
     if (!await verifyAdmin(req, res)) return;
-    try {
-        const r = await fetch(`${BOT_URL}/retry-pending`, {
-            method: 'POST',
-            headers: { 'X-Bot-Secret': BOT_SECRET }
-        });
-        res.json(await r.json());
-    } catch (e) { res.status(503).json({ error: 'Bot no disponible' }); }
+    if (giftScanRunning) return res.status(409).json({ error: 'Ya hay un escaneo en curso' });
+    void scanAndRetryPendingGifts();
+    res.status(202).json({ success: true, message: 'Escaneo de pedidos iniciado' });
 });
 
 // ==========================================
@@ -1060,4 +1240,8 @@ const PORT = process.env.PORT || 10000;
 app.listen(PORT, () => {
     console.log(`Backend escuchando en puerto ${PORT}`);
     console.log(`Bot URL configurada: ${BOT_URL}`);
+    setTimeout(() => {
+        void scanAndRetryPendingGifts();
+        setInterval(scanAndRetryPendingGifts, GIFT_SCAN_INTERVAL_MS);
+    }, 30_000);
 });
