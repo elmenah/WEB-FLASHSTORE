@@ -1,6 +1,42 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from '../supabaseCliente';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from "react";
+import { supabase } from "../supabaseCliente";
+import { useNavigate } from "react-router-dom";
+import {
+  Activity,
+  ArrowDownUp,
+  Bot,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Clock3,
+  CreditCard,
+  Download,
+  ExternalLink,
+  Gift,
+  Info,
+  LayoutDashboard,
+  LoaderCircle,
+  MoreHorizontal,
+  Package,
+  PackageCheck,
+  RefreshCw,
+  RotateCw,
+  ScanLine,
+  Search,
+  Send,
+  Settings2,
+  ShoppingBag,
+  SlidersHorizontal,
+  Trash2,
+  Users,
+  Wallet,
+  Wrench,
+  X,
+  Zap,
+} from "lucide-react";
+import "./Dashboard.css";
 
 const Dashboard = () => {
   const [pedidos, setPedidos] = useState([]);
@@ -10,6 +46,14 @@ const Dashboard = () => {
 
   // Estados para paginación
   const [paginaActual, setPaginaActual] = useState(1);
+  const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [refreshingDashboard, setRefreshingDashboard] = useState(false);
+  const [lastRefresh, setLastRefresh] = useState(null);
+  const [scanLoading, setScanLoading] = useState(false);
+  const [giftSearch, setGiftSearch] = useState("");
+  const [friendSearch, setFriendSearch] = useState("");
   const pedidosPorPagina = 20;
 
   // Estados para selección múltiple
@@ -18,39 +62,42 @@ const Dashboard = () => {
 
   // Estados para filtros
   const [filtros, setFiltros] = useState({
-    cliente: '',
-    productos: '',
-    estado: 'todos',
-    entregado: 'todos',
-    fechaDesde: '',
-    fechaHasta: ''
+    cliente: "",
+    productos: "",
+    estado: "todos",
+    entregado: "todos",
+    fechaDesde: "",
+    fechaHasta: "",
   });
 
   // Estados para ordenamiento
   const [ordenamiento, setOrdenamiento] = useState({
-    campo: 'created_at',
-    direccion: 'desc'
+    campo: "created_at",
+    direccion: "desc",
   });
 
-  const [tabActivo, setTabActivo] = useState('pedidos');
+  const [tabActivo, setTabActivo] = useState("pedidos");
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tabActivo]);
 
   // Bot states
   const [botStats, setBotStats] = useState([]);
   const [botLoading, setBotLoading] = useState(false);
-  const [botMsg, setBotMsg] = useState('');
+  const [botMsg, setBotMsg] = useState("");
   const [pavosInput, setPavosInput] = useState({});
-  const [friendInput, setFriendInput] = useState('');
+  const [friendInput, setFriendInput] = useState("");
   const [friendResult, setFriendResult] = useState(null);
   const [friendLoading, setFriendLoading] = useState(false);
   const [slotsInput, setSlotsInput] = useState({});
-  const [tabComando, setTabComando] = useState('herramientas');
-  const [selectedBotId, setSelectedBotId] = useState('');
+  const [tabComando, setTabComando] = useState("herramientas");
+  const [selectedBotId, setSelectedBotId] = useState("");
   const [tiendaItems, setTiendaItems] = useState([]);
   const [tiendaLoading, setTiendaLoading] = useState(false);
-  const [tiendaBusqueda, setTiendaBusqueda] = useState('');
+  const [tiendaBusqueda, setTiendaBusqueda] = useState("");
   const [friendsList, setFriendsList] = useState([]);
   const [friendsLoading, setFriendsLoading] = useState(false);
-  const [regaloEpicName, setRegaloEpicName] = useState('');
+  const [regaloEpicName, setRegaloEpicName] = useState("");
   const [regaloSelectedItem, setRegaloSelectedItem] = useState(null);
   const [regaloLoading, setRegaloLoading] = useState(false);
   const [giftHistory, setGiftHistory] = useState([]);
@@ -60,20 +107,20 @@ const Dashboard = () => {
   const [sendingItemId, setSendingItemId] = useState(null);
   const pendingGiftRequest = useRef(false);
   const [marcarFechaItem, setMarcarFechaItem] = useState(null);
-  const [marcarFechaValue, setMarcarFechaValue] = useState('');
+  const [marcarFechaValue, setMarcarFechaValue] = useState("");
 
   const [pavosGastados, setPavosGastados] = useState({
     total_pavos_gastados: 0,
     total_pedidos_entregados: 0,
     pavos_base_inicial: 0,
-    fecha_ultima_actualizacion: null
+    fecha_ultima_actualizacion: null,
   });
 
   const [ingresosTotales, setIngresosTotales] = useState({
     total_ingresos: 0,
     total_pedidos_pagados: 0,
     ingresos_base_inicial: 0, // ✅ Agregar base inicial
-    fecha_ultima_actualizacion: null
+    fecha_ultima_actualizacion: null,
   });
 
   const CLP = new Intl.NumberFormat("es-CL", {
@@ -81,18 +128,24 @@ const Dashboard = () => {
     currency: "CLP",
   });
 
-  const BACKEND = 'https://backendflash.onrender.com';
+  const BACKEND = "https://backendflash.onrender.com";
 
   const getAdminToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return session?.access_token || "";
   };
 
   const botFetch = async (path, options = {}) => {
     const token = await getAdminToken();
     const res = await fetch(`${BACKEND}${path}`, {
       ...options,
-      headers: { 'Content-Type': 'application/json', 'x-admin-token': token, ...(options.headers || {}) },
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-token": token,
+        ...(options.headers || {}),
+      },
     });
     return res.json();
   };
@@ -100,14 +153,22 @@ const Dashboard = () => {
   const cargarBotStats = async () => {
     setBotLoading(true);
     try {
-      const data = await botFetch('/api/bot/stats');
-      const stats = Array.isArray(data) ? data : [];
+      const data = await botFetch("/api/bot/stats");
+      if (!Array.isArray(data))
+        throw new Error(
+          data.error || "Respuesta inválida del administrador de bots",
+        );
+      const stats = data;
       setBotStats(stats);
       if (stats.length > 0) {
-        setSelectedBotId(prev => prev || stats[0].account_id);
+        setSelectedBotId((prev) =>
+          stats.some((bot) => bot.account_id === prev)
+            ? prev
+            : stats[0].account_id,
+        );
       }
     } catch (e) {
-      setBotMsg('Error conectando al bot');
+      setBotMsg(`No se pudieron consultar las cuentas: ${e.message}`);
     } finally {
       setBotLoading(false);
     }
@@ -115,13 +176,16 @@ const Dashboard = () => {
 
   const refreshBalances = async () => {
     setBotLoading(true);
-    setBotMsg('');
+    setBotMsg("");
     try {
-      const data = await botFetch('/api/bot/refresh-balances', { method: 'POST' });
-      setBotMsg('Saldos actualizados');
+      const data = await botFetch("/api/bot/refresh-balances", {
+        method: "POST",
+      });
+      if (data.error) throw new Error(data.error);
+      setBotMsg("Saldos actualizados");
       cargarBotStats();
     } catch (e) {
-      setBotMsg('Error actualizando saldos');
+      setBotMsg("Error actualizando saldos");
     } finally {
       setBotLoading(false);
     }
@@ -130,95 +194,113 @@ const Dashboard = () => {
   const reactivarBot = async (accountId, nombre) => {
     if (!confirm(`¿Reactivar bot ${nombre}?`)) return;
     try {
-      await botFetch(`/api/bot/reactivar/${accountId}`, { method: 'POST' });
+      await botFetch(`/api/bot/reactivar/${accountId}`, { method: "POST" });
       setBotMsg(`${nombre} reactivado`);
       cargarBotStats();
     } catch (e) {
-      setBotMsg('Error reactivando bot');
+      setBotMsg("Error reactivando bot");
     }
   };
 
   const verificarAmigo = async () => {
-    if (!friendInput.trim()) { setBotMsg('Ingresa un nombre de usuario'); return; }
+    if (!friendInput.trim()) {
+      setBotMsg("Ingresa un nombre de usuario");
+      return;
+    }
     setFriendLoading(true);
     setFriendResult(null);
-    setBotMsg('');
+    setBotMsg("");
     try {
-      const data = await botFetch(`/api/bot/es-amigo/${encodeURIComponent(friendInput.trim())}`);
+      const data = await botFetch(
+        `/api/bot/es-amigo/${encodeURIComponent(friendInput.trim())}`,
+      );
       setFriendResult(data);
     } catch (e) {
-      setBotMsg('Error verificando amistad');
+      setBotMsg("Error verificando amistad");
     } finally {
       setFriendLoading(false);
     }
   };
 
   const agregarAmigo = async () => {
-    if (!friendInput.trim()) { setBotMsg('Ingresa un nombre de usuario'); return; }
-    setBotMsg('');
+    if (!friendInput.trim()) {
+      setBotMsg("Ingresa un nombre de usuario");
+      return;
+    }
+    setBotMsg("");
     try {
-      const data = await botFetch('/api/bot/agregar', {
-        method: 'POST',
+      const data = await botFetch("/api/bot/agregar", {
+        method: "POST",
         body: JSON.stringify({ epic_name: friendInput.trim() }),
       });
-      setBotMsg(data?.message || 'Solicitud programada');
+      setBotMsg(data?.message || "Solicitud programada");
     } catch (e) {
-      setBotMsg('Error enviando solicitud');
+      setBotMsg("Error enviando solicitud");
     }
   };
 
   const sincronizarGifts = async (accountId, nombre) => {
-    setBotMsg('');
+    setBotMsg("");
     try {
-      const data = await botFetch(`/api/bot/sync-gifts/${accountId}`, { method: 'POST' });
+      const data = await botFetch(`/api/bot/sync-gifts/${accountId}`, {
+        method: "POST",
+      });
       if (data.error) {
         setBotMsg(`${nombre}: ${data.error}`);
       } else {
-        setBotMsg(`${nombre}: sincronizado — ${data.gifts_today} usado(s) hoy, ${data.gifts_remaining} disponibles`);
+        setBotMsg(
+          `${nombre}: sincronizado — ${data.gifts_today} usado(s) hoy, ${data.gifts_remaining} disponibles`,
+        );
         cargarBotStats();
       }
     } catch (e) {
-      setBotMsg('Error sincronizando historial de gifts');
+      setBotMsg("Error sincronizando historial de gifts");
     }
   };
 
   const ajustarSlots = async (accountId, nombre) => {
     const slots = slotsInput[accountId];
-    if (slots === undefined || slots === '') { setBotMsg('Selecciona un valor'); return; }
+    if (slots === undefined || slots === "") {
+      setBotMsg("Selecciona un valor");
+      return;
+    }
     try {
       await botFetch(`/api/bot/set-slots/${accountId}`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({ slots_usados: parseInt(slots) }),
       });
       setBotMsg(`${nombre}: slots ajustados a ${slots} usados hoy`);
       cargarBotStats();
     } catch (e) {
-      setBotMsg('Error ajustando slots');
+      setBotMsg("Error ajustando slots");
     }
   };
 
   const setPavos = async (accountId, nombre) => {
     const pavos = parseInt(pavosInput[accountId]);
-    if (!pavos || isNaN(pavos)) { setBotMsg('Ingresá un número válido'); return; }
+    if (!Number.isInteger(pavos) || pavos < 0) {
+      setBotMsg("Ingresá un número válido");
+      return;
+    }
     try {
       await botFetch(`/api/bot/set-pavos/${accountId}`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({ pavos }),
       });
       setBotMsg(`${nombre}: saldo actualizado a ${pavos} V-Bucks`);
       cargarBotStats();
     } catch (e) {
-      setBotMsg('Error actualizando saldo');
+      setBotMsg("Error actualizando saldo");
     }
   };
 
   const cargarTienda = async () => {
     setTiendaLoading(true);
     try {
-      const data = await botFetch('/api/bot/tienda');
+      const data = await botFetch("/api/bot/tienda");
       setTiendaItems(data.items || []);
     } catch (e) {
-      setBotMsg('Error cargando tienda');
+      setBotMsg("Error cargando tienda");
     } finally {
       setTiendaLoading(false);
     }
@@ -232,7 +314,7 @@ const Dashboard = () => {
       const data = await botFetch(`/api/bot/friends/${accountId}`);
       setFriendsList(data.friends || []);
     } catch (e) {
-      setBotMsg('Error cargando amigos');
+      setBotMsg("Error cargando amigos");
     } finally {
       setFriendsLoading(false);
     }
@@ -242,41 +324,55 @@ const Dashboard = () => {
     if (!confirm(`¿Eliminar a ${epicName} de la lista de amigos?`)) return;
     try {
       const data = await botFetch(`/api/bot/remove-friend/${accountId}`, {
-        method: 'POST',
+        method: "POST",
         body: JSON.stringify({ epic_name: epicName }),
       });
-      setBotMsg(data.message || data.error || 'Amigo eliminado');
+      setBotMsg(data.message || data.error || "Amigo eliminado");
       cargarAmigos(accountId);
     } catch (e) {
-      setBotMsg('Error eliminando amigo');
+      setBotMsg("Error eliminando amigo");
     }
   };
 
   const enviarRegaloManual = async () => {
-    if (!regaloEpicName.trim()) { setBotMsg('Ingresa el nombre Epic del destinatario'); return; }
-    if (!regaloSelectedItem) { setBotMsg('Selecciona un item de la tienda'); return; }
-    if (!confirm(`¿Enviar "${regaloSelectedItem.nombre}" a ${regaloEpicName.trim()}?`)) return;
+    if (!regaloEpicName.trim()) {
+      setBotMsg("Ingresa el nombre Epic del destinatario");
+      return;
+    }
+    if (!regaloSelectedItem) {
+      setBotMsg("Selecciona un item de la tienda");
+      return;
+    }
+    if (
+      !confirm(
+        `¿Enviar "${regaloSelectedItem.nombre}" a ${regaloEpicName.trim()}?`,
+      )
+    )
+      return;
     setRegaloLoading(true);
-    setBotMsg('');
+    setBotMsg("");
     try {
-      const data = await botFetch('/api/bot/regalar', {
-        method: 'POST',
+      const data = await botFetch("/api/bot/regalar", {
+        method: "POST",
         body: JSON.stringify({
           epic_name: regaloEpicName.trim(),
           offer_id: regaloSelectedItem.offer_id,
           price_vbucks: regaloSelectedItem.precio_vbucks,
+          nombre_producto: regaloSelectedItem.nombre,
         }),
       });
-      setBotMsg(data.message || data.error || 'Solicitud enviada');
+      setBotMsg(data.message || data.error || "Solicitud enviada");
       if (data.success) {
-        setRegaloEpicName('');
+        setRegaloEpicName("");
         setRegaloSelectedItem(null);
-        const botNombre = botStats.find(b => b.account_id === selectedBotId)?.display_name;
+        const botNombre = botStats.find(
+          (b) => b.account_id === selectedBotId,
+        )?.display_name;
         await sincronizarGifts(selectedBotId, botNombre);
         await cargarBotStats();
       }
     } catch (e) {
-      setBotMsg('Error enviando regalo');
+      setBotMsg("Error enviando regalo");
     } finally {
       setRegaloLoading(false);
     }
@@ -285,14 +381,17 @@ const Dashboard = () => {
   const enviarRegaloDesdePendiente = async (item) => {
     if (pendingGiftRequest.current) return;
     const epicName = item.pedidos?.username_fortnite;
-    if (!epicName || !item.offer_id) { setBotMsg('Este item no tiene usuario Fortnite u offer_id'); return; }
+    if (!epicName || !item.offer_id) {
+      setBotMsg("Este item no tiene usuario Fortnite u offer_id");
+      return;
+    }
     if (!confirm(`¿Enviar "${item.nombre_producto}" a ${epicName}?`)) return;
     pendingGiftRequest.current = true;
     setSendingItemId(String(item.id));
-    setBotMsg('');
+    setBotMsg("");
     try {
-      const data = await botFetch('/api/bot/regalar', {
-        method: 'POST',
+      const data = await botFetch("/api/bot/regalar", {
+        method: "POST",
         body: JSON.stringify({
           epic_name: epicName,
           offer_id: item.offer_id,
@@ -301,15 +400,29 @@ const Dashboard = () => {
         }),
       });
       if (data.success || data.already_delivered) {
-        setPendingGifts(current => current.filter(pending => String(pending.id) !== String(item.id)));
-        setBotMsg(data.already_delivered ? 'Este ítem ya estaba registrado como entregado' : `✓ Regalo enviado a ${epicName}: ${item.nombre_producto}`);
-        const botNombrePend = botStats.find(b => b.account_id === selectedBotId)?.display_name;
-        await Promise.all([cargarPendientes(), cargarHistorialGifts(), cargarBotStats(), sincronizarGifts(selectedBotId, botNombrePend)]);
+        cargarPedidos();
+        setPendingGifts((current) =>
+          current.filter((pending) => String(pending.id) !== String(item.id)),
+        );
+        setBotMsg(
+          data.already_delivered
+            ? "Este ítem ya estaba registrado como entregado"
+            : `✓ Regalo enviado a ${epicName}: ${item.nombre_producto}`,
+        );
+        const botNombrePend = botStats.find(
+          (b) => b.account_id === selectedBotId,
+        )?.display_name;
+        await Promise.all([
+          cargarPendientes(),
+          cargarHistorialGifts(),
+          cargarBotStats(),
+          sincronizarGifts(selectedBotId, botNombrePend),
+        ]);
       } else {
         setBotMsg(`Error: ${data.error}`);
       }
     } catch (e) {
-      setBotMsg('Error enviando regalo');
+      setBotMsg("Error enviando regalo");
     } finally {
       pendingGiftRequest.current = false;
       setSendingItemId(null);
@@ -318,7 +431,9 @@ const Dashboard = () => {
 
   const abrirMarcarFecha = (item) => {
     const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
     setMarcarFechaItem(item);
     setMarcarFechaValue(local);
   };
@@ -330,17 +445,33 @@ const Dashboard = () => {
         ? new Date(marcarFechaValue).toISOString()
         : new Date().toISOString();
       // Se hace vía backend (service key) para evitar que RLS bloquee el update.
-      const data = await botFetch('/api/pedidos/marcar-entregado', {
-        method: 'POST',
-        body: JSON.stringify({ item_id: marcarFechaItem.id, delivered_at: deliveredAt }),
+      const data = await botFetch("/api/pedidos/marcar-entregado", {
+        method: "POST",
+        body: JSON.stringify({
+          item_id: marcarFechaItem.id,
+          delivered_at: deliveredAt,
+        }),
       });
-      if (!data?.success) { setBotMsg(`Error: ${data?.error || 'no se pudo marcar como entregado'}`); return; }
-      setPendingGifts(current => current.filter(item => String(item.id) !== String(marcarFechaItem.id)));
+      if (!data?.success) {
+        setBotMsg(
+          `Error: ${data?.error || "no se pudo marcar como entregado"}`,
+        );
+        return;
+      }
+      setPendingGifts((current) =>
+        current.filter(
+          (item) => String(item.id) !== String(marcarFechaItem.id),
+        ),
+      );
       setBotMsg(`✓ Marcado como entregado: ${marcarFechaItem.nombre_producto}`);
       setMarcarFechaItem(null);
-      await Promise.all([cargarPendientes(), cargarHistorialGifts()]);
+      await Promise.all([
+        cargarPendientes(),
+        cargarHistorialGifts(),
+        cargarPedidos(),
+      ]);
     } catch (e) {
-      setBotMsg('Error al marcar como entregado');
+      setBotMsg("Error al marcar como entregado");
     }
   };
 
@@ -348,16 +479,18 @@ const Dashboard = () => {
     setHistorialLoading(true);
     try {
       const { data, error } = await supabase
-        .from('pedido_items')
-        .select('id, nombre_producto, delivered_at, pedidos!inner(id, username_fortnite, estado, created_at)')
-        .eq('entregado', true)
-        .not('offer_id', 'is', null)
-        .order('delivered_at', { ascending: false, nullsFirst: false })
+        .from("pedido_items")
+        .select(
+          "id, nombre_producto, delivered_at, pedidos!inner(id, username_fortnite, estado, created_at)",
+        )
+        .eq("entregado", true)
+        .not("offer_id", "is", null)
+        .order("delivered_at", { ascending: false, nullsFirst: false })
         .limit(30);
       if (error) throw error;
       setGiftHistory(data || []);
     } catch (e) {
-      console.error('Error cargando historial:', e);
+      console.error("Error cargando historial:", e);
       setBotMsg(`No se pudo actualizar el historial: ${e.message}`);
     } finally {
       setHistorialLoading(false);
@@ -368,15 +501,17 @@ const Dashboard = () => {
     setPendientesLoading(true);
     try {
       const { data, error } = await supabase
-        .from('pedido_items')
-        .select('id, nombre_producto, bot_gift_attempts, offer_id, pavos, pedidos!inner(id, username_fortnite, estado)')
-        .or('entregado.eq.false,entregado.is.null')
-        .not('offer_id', 'is', null)
-        .eq('pedidos.estado', 'Pagado');
+        .from("pedido_items")
+        .select(
+          "id, nombre_producto, bot_gift_attempts, offer_id, pavos, pedidos!inner(id, username_fortnite, estado)",
+        )
+        .or("entregado.eq.false,entregado.is.null")
+        .not("offer_id", "is", null)
+        .eq("pedidos.estado", "Pagado");
       if (error) throw error;
       setPendingGifts(data || []);
     } catch (e) {
-      console.error('Error cargando pendientes:', e);
+      console.error("Error cargando pendientes:", e);
       setBotMsg(`No se pudo actualizar la lista de pendientes: ${e.message}`);
     } finally {
       setPendientesLoading(false);
@@ -384,15 +519,21 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
-    if (tabComando === 'amigos' && selectedBotId) cargarAmigos(selectedBotId);
-    if (tabComando === 'tienda' && tiendaItems.length === 0) cargarTienda();
-    if (tabComando === 'herramientas' && tiendaItems.length === 0) cargarTienda();
-    if (tabComando === 'historial') cargarHistorialGifts();
-    if (tabComando === 'pendientes') cargarPendientes();
+    if (tabComando === "amigos" && selectedBotId) cargarAmigos(selectedBotId);
+    if (tabComando === "tienda" && tiendaItems.length === 0) cargarTienda();
+    if (tabComando === "herramientas" && tiendaItems.length === 0)
+      cargarTienda();
+    if (tabComando === "historial") cargarHistorialGifts();
+    if (tabComando === "pendientes") cargarPendientes();
   }, [tabComando, selectedBotId]);
 
   useEffect(() => {
-    if (tabActivo !== 'bot' || !isAdmin || !['historial', 'pendientes'].includes(tabComando)) return;
+    if (
+      tabActivo !== "bot" ||
+      !isAdmin ||
+      !["historial", "pendientes"].includes(tabComando)
+    )
+      return;
     const interval = setInterval(() => {
       if (!pendingGiftRequest.current) {
         cargarPendientes();
@@ -403,32 +544,34 @@ const Dashboard = () => {
   }, [tabActivo, isAdmin, tabComando]);
 
   useEffect(() => {
-    if (tabActivo === 'bot' && isAdmin) cargarBotStats();
+    if (tabActivo === "bot" && isAdmin) cargarBotStats();
   }, [tabActivo, isAdmin]);
 
   // Verificar si el usuario es administrador
   useEffect(() => {
     const verificarAdmin = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
         if (!user) {
-          navigate('/login');
+          navigate("/login");
           return;
         }
 
         // Verifica si el correo coincide con el del admin
         const correoAdmin = "menanicolas161@gmail.com";
         if (user.email !== correoAdmin) {
-          alert('No tienes permisos de administrador');
-          navigate('/');
+          alert("No tienes permisos de administrador");
+          navigate("/");
           return;
         }
 
         setIsAdmin(true);
       } catch (error) {
-        console.error('Error verificando admin:', error);
-        navigate('/');
+        console.error("Error verificando admin:", error);
+        navigate("/");
       }
     };
 
@@ -441,6 +584,9 @@ const Dashboard = () => {
       cargarPedidos();
       cargarPavosGastados();
       cargarIngresosTotales();
+      cargarBotStats();
+      cargarPendientes();
+      cargarHistorialGifts();
     }
   }, [isAdmin]);
 
@@ -448,8 +594,9 @@ const Dashboard = () => {
     try {
       setLoading(true);
       const { data, error } = await supabase
-        .from('pedidos')
-        .select(`
+        .from("pedidos")
+        .select(
+          `
           *,
           pedido_items (
             id,
@@ -457,16 +604,20 @@ const Dashboard = () => {
             precio_unitario,
             cantidad,
             imagen_url,
-            pavos
+            pavos,
+            offer_id,
+            entregado,
+            delivered_at
           )
-        `)
-        .order('created_at', { ascending: false });
+        `,
+        )
+        .order("created_at", { ascending: false });
 
       if (error) throw error;
       setPedidos(data || []);
     } catch (error) {
-      console.error('Error cargando pedidos:', error);
-      alert('Error al cargar los pedidos');
+      console.error("Error cargando pedidos:", error);
+      alert("Error al cargar los pedidos");
     } finally {
       setLoading(false);
     }
@@ -476,14 +627,14 @@ const Dashboard = () => {
   const cargarPavosGastados = async () => {
     try {
       const { data, error } = await supabase
-        .from('pavos_gastados')
-        .select('*')
-        .order('id', { ascending: false })
+        .from("pavos_gastados")
+        .select("*")
+        .order("id", { ascending: false })
         .limit(1)
         .maybeSingle(); // ✅ Cambiar .single() por .maybeSingle()
 
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error cargando pavos gastados:', error);
+      if (error && error.code !== "PGRST116") {
+        console.error("Error cargando pavos gastados:", error);
         return;
       }
 
@@ -491,7 +642,7 @@ const Dashboard = () => {
         setPavosGastados(data);
       }
     } catch (error) {
-      console.error('Error cargando pavos gastados:', error);
+      console.error("Error cargando pavos gastados:", error);
     }
   };
 
@@ -499,14 +650,14 @@ const Dashboard = () => {
   const cargarIngresosTotales = async () => {
     try {
       const { data, error } = await supabase
-        .from('ingresos_totales')
-        .select('*')
-        .order('id', { ascending: false })
+        .from("ingresos_totales")
+        .select("*")
+        .order("id", { ascending: false })
         .limit(1)
         .maybeSingle(); // ✅ Cambiar .single() por .maybeSingle()
 
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error cargando ingresos totales:', error);
+      if (error && error.code !== "PGRST116") {
+        console.error("Error cargando ingresos totales:", error);
         return;
       }
 
@@ -514,79 +665,83 @@ const Dashboard = () => {
         setIngresosTotales(data);
       }
     } catch (error) {
-      console.error('Error cargando ingresos totales:', error);
+      console.error("Error cargando ingresos totales:", error);
     }
   };
 
   const cambiarEstadoPedido = async (pedidoId, nuevoEstado) => {
     try {
       const { error } = await supabase
-        .from('pedidos')
+        .from("pedidos")
         .update({ estado: nuevoEstado })
-        .eq('id', pedidoId);
+        .eq("id", pedidoId);
 
       if (error) throw error;
-      
-      setPedidos(prev => prev.map(pedido => 
-        pedido.id === pedidoId 
-          ? { ...pedido, estado: nuevoEstado }
-          : pedido
-      ));
+
+      setPedidos((prev) =>
+        prev.map((pedido) =>
+          pedido.id === pedidoId ? { ...pedido, estado: nuevoEstado } : pedido,
+        ),
+      );
 
       // ✅ Recargar ingresos después de cambiar estado
       setTimeout(() => {
         cargarIngresosTotales();
       }, 1000);
-
     } catch (error) {
-      console.error('Error actualizando estado:', error);
-      alert('Error al actualizar el estado');
+      console.error("Error actualizando estado:", error);
+      alert("Error al actualizar el estado");
     }
   };
 
   const cambiarEntregado = async (pedidoId, entregado) => {
     try {
       const { error } = await supabase
-        .from('pedidos')
-        .update({ entregado: entregado === 'si' })
-        .eq('id', pedidoId);
+        .from("pedidos")
+        .update({ entregado: entregado === "si" })
+        .eq("id", pedidoId);
 
       if (error) throw error;
-      
-      setPedidos(prev => prev.map(pedido => 
-        pedido.id === pedidoId 
-          ? { ...pedido, entregado: entregado === 'si' }
-          : pedido
-      ));
+
+      setPedidos((prev) =>
+        prev.map((pedido) =>
+          pedido.id === pedidoId
+            ? { ...pedido, entregado: entregado === "si" }
+            : pedido,
+        ),
+      );
 
       // ✅ Recargar pavos gastados después de cambiar entregado
       setTimeout(() => {
         cargarPavosGastados();
       }, 1000);
-
     } catch (error) {
-      console.error('Error actualizando entrega:', error);
-      alert('Error al actualizar el estado de entrega');
+      console.error("Error actualizando entrega:", error);
+      alert("Error al actualizar el estado de entrega");
     }
   };
 
   // ✅ Función para actualizar pavos basándose en precios
   const actualizarPavosExistentes = async () => {
-    if (!confirm('¿Estás seguro de que quieres actualizar los pavos de todos los pedidos existentes basándose en los precios?')) return;
+    if (
+      !confirm(
+        "¿Estás seguro de que quieres actualizar los pavos de todos los pedidos existentes basándose en los precios?",
+      )
+    )
+      return;
 
     try {
       setLoading(true);
-      
+
       // Actualizar pavos usando la fórmula precio / 4.4
-      const { error } = await supabase.rpc('actualizar_pavos_pedidos');
-      
+      const { error } = await supabase.rpc("actualizar_pavos_pedidos");
+
       if (error) throw error;
-      
-      alert('Pavos actualizados correctamente');
+
+      alert("Pavos actualizados correctamente");
       await cargarPedidos();
-      
     } catch (error) {
-      console.error('Error actualizando pavos:', error);
+      console.error("Error actualizando pavos:", error);
       alert(`Error al actualizar pavos: ${error.message}`);
     } finally {
       setLoading(false);
@@ -594,71 +749,81 @@ const Dashboard = () => {
   };
 
   const eliminarPedido = async (pedidoId) => {
-    if (!confirm('¿Estás seguro de que quieres eliminar este pedido? Esta acción no se puede deshacer.')) return;
+    if (
+      !confirm(
+        "¿Estás seguro de que quieres eliminar este pedido? Esta acción no se puede deshacer.",
+      )
+    )
+      return;
 
     try {
       const { error: errorItems } = await supabase
-        .from('pedido_items')
+        .from("pedido_items")
         .delete()
-        .eq('pedido_id', pedidoId);
+        .eq("pedido_id", pedidoId);
 
       if (errorItems) throw errorItems;
 
       const { error: errorPedido } = await supabase
-        .from('pedidos')
+        .from("pedidos")
         .delete()
-        .eq('id', pedidoId);
+        .eq("id", pedidoId);
 
       if (errorPedido) throw errorPedido;
 
-      setPedidos(prev => prev.filter(pedido => pedido.id !== pedidoId));
-      alert('Pedido eliminado correctamente');
-      
+      setPedidos((prev) => prev.filter((pedido) => pedido.id !== pedidoId));
+      alert("Pedido eliminado correctamente");
     } catch (error) {
-      console.error('Error eliminando pedido:', error);
+      console.error("Error eliminando pedido:", error);
       alert(`Error al eliminar el pedido: ${error.message}`);
     }
   };
 
   const eliminarPedidosSeleccionados = async () => {
     if (pedidosSeleccionados.size === 0) {
-      alert('No has seleccionado ningún pedido');
+      alert("No has seleccionado ningún pedido");
       return;
     }
 
-    if (!confirm(`¿Estás seguro de que quieres eliminar ${pedidosSeleccionados.size} pedido(s)? Esta acción no se puede deshacer.`)) return;
+    if (
+      !confirm(
+        `¿Estás seguro de que quieres eliminar ${pedidosSeleccionados.size} pedido(s)? Esta acción no se puede deshacer.`,
+      )
+    )
+      return;
 
     try {
       const pedidosIds = Array.from(pedidosSeleccionados);
-      
+
       const { error: errorItems } = await supabase
-        .from('pedido_items')
+        .from("pedido_items")
         .delete()
-        .in('pedido_id', pedidosIds);
+        .in("pedido_id", pedidosIds);
 
       if (errorItems) throw errorItems;
 
       const { error: errorPedidos } = await supabase
-        .from('pedidos')
+        .from("pedidos")
         .delete()
-        .in('id', pedidosIds);
+        .in("id", pedidosIds);
 
       if (errorPedidos) throw errorPedidos;
 
-      setPedidos(prev => prev.filter(pedido => !pedidosSeleccionados.has(pedido.id)));
+      setPedidos((prev) =>
+        prev.filter((pedido) => !pedidosSeleccionados.has(pedido.id)),
+      );
       setPedidosSeleccionados(new Set());
       setSeleccionarTodos(false);
-      
+
       alert(`${pedidosIds.length} pedido(s) eliminado(s) correctamente`);
-      
     } catch (error) {
-      console.error('Error eliminando pedidos:', error);
+      console.error("Error eliminando pedidos:", error);
       alert(`Error al eliminar los pedidos: ${error.message}`);
     }
   };
 
   const manejarSeleccionPedido = (pedidoId) => {
-    setPedidosSeleccionados(prev => {
+    setPedidosSeleccionados((prev) => {
       const nuevaSeleccion = new Set(prev);
       if (nuevaSeleccion.has(pedidoId)) {
         nuevaSeleccion.delete(pedidoId);
@@ -670,84 +835,114 @@ const Dashboard = () => {
   };
 
   const manejarSeleccionarTodos = () => {
-    if (seleccionarTodos) {
+    if (
+      pedidosPaginados.length > 0 &&
+      pedidosPaginados.every((order) => pedidosSeleccionados.has(order.id))
+    ) {
       setPedidosSeleccionados(new Set());
     } else {
-      setPedidosSeleccionados(new Set(pedidosPaginados.map(p => p.id)));
+      setPedidosSeleccionados(new Set(pedidosPaginados.map((p) => p.id)));
     }
     setSeleccionarTodos(!seleccionarTodos);
   };
 
   const manejarOrdenamiento = (campo) => {
-    setOrdenamiento(prev => ({
+    setOrdenamiento((prev) => ({
       campo,
-      direccion: prev.campo === campo && prev.direccion === 'asc' ? 'desc' : 'asc'
+      direccion:
+        prev.campo === campo && prev.direccion === "asc" ? "desc" : "asc",
     }));
   };
 
   const calcularTotal = (items) => {
-    return items.reduce((total, item) => total + (item.precio_unitario * item.cantidad), 0);
+    return (items || []).reduce(
+      (total, item) =>
+        total + Number(item.precio_unitario || 0) * Number(item.cantidad || 1),
+      0,
+    );
   };
 
   const calcularPavos = (items) => {
-    return items.reduce((total, item) => {
+    return (items || []).reduce((total, item) => {
       // ✅ Excluir "1 Mes Fortnite Crew" del cálculo de pavos
-      if (item.nombre_producto.toLowerCase().includes('fortnite crew')) {
+      if (
+        String(item.nombre_producto || "")
+          .toLowerCase()
+          .includes("fortnite crew")
+      ) {
         return total;
       }
-      return total + (item.pavos || 0);
+      return total + Number(item.pavos || 0);
     }, 0);
   };
 
   // Filtrar y ordenar pedidos
   const pedidosFiltrados = pedidos
-    .filter(pedido => {
-      const cumpleFiltros = 
-        (pedido.correo.toLowerCase().includes(filtros.cliente.toLowerCase()) ||
-         pedido.username_fortnite?.toLowerCase().includes(filtros.cliente.toLowerCase()) ||
-         pedido.telefono?.toLowerCase().includes(filtros.cliente.toLowerCase())) && // ✅ Búsqueda por teléfono
-        pedido.pedido_items.some(item => 
-          item.nombre_producto.toLowerCase().includes(filtros.productos.toLowerCase())
-        ) &&
-        (filtros.estado === 'todos' || 
-         pedido.estado.toLowerCase() === filtros.estado.toLowerCase() ||
-         // ✅ Incluir compatibilidad con "No Pagado"
-         (filtros.estado === 'pendiente de pago' && pedido.estado === 'No Pagado')
-        ) &&
-        (filtros.entregado === 'todos' || 
-          (filtros.entregado === 'si' && pedido.entregado) ||
-          (filtros.entregado === 'no' && !pedido.entregado)
-        ) &&
-        (!filtros.fechaDesde || new Date(pedido.created_at) >= new Date(filtros.fechaDesde)) &&
-        (!filtros.fechaHasta || new Date(pedido.created_at) <= new Date(filtros.fechaHasta));
-      
+    .filter((pedido) => {
+      const cumpleFiltros =
+        (String(pedido.id)
+          .toLowerCase()
+          .includes(filtros.cliente.toLowerCase()) ||
+          String(pedido.correo || "")
+            .toLowerCase()
+            .includes(filtros.cliente.toLowerCase()) ||
+          pedido.username_fortnite
+            ?.toLowerCase()
+            .includes(filtros.cliente.toLowerCase()) ||
+          pedido.telefono
+            ?.toLowerCase()
+            .includes(filtros.cliente.toLowerCase())) && // ✅ Búsqueda por teléfono
+        (!filtros.productos ||
+          (pedido.pedido_items || []).some((item) =>
+            String(item.nombre_producto || "")
+              .toLowerCase()
+              .includes(filtros.productos.toLowerCase()),
+          )) &&
+        (filtros.estado === "todos" ||
+          String(pedido.estado || "").toLowerCase() ===
+            filtros.estado.toLowerCase() ||
+          // ✅ Incluir compatibilidad con "No Pagado"
+          (filtros.estado === "pendiente de pago" &&
+            isAwaitingPayment(pedido.estado))) &&
+        (filtros.entregado === "todos" ||
+          (filtros.entregado === "si" && orderIsDelivered(pedido)) ||
+          (filtros.entregado === "no" && !orderIsDelivered(pedido))) &&
+        (!filtros.fechaDesde ||
+          dayKey(pedido.created_at) >= filtros.fechaDesde) &&
+        (!filtros.fechaHasta ||
+          dayKey(pedido.created_at) <= filtros.fechaHasta);
+
       return cumpleFiltros;
     })
     .sort((a, b) => {
       let valorA, valorB;
-      
+
       switch (ordenamiento.campo) {
-        case 'cliente':
+        case "cliente":
           valorA = a.correo;
           valorB = b.correo;
           break;
-        case 'productos':
-          valorA = a.pedido_items.map(item => item.nombre_producto).join('');
-          valorB = b.pedido_items.map(item => item.nombre_producto).join('');
+        case "productos":
+          valorA = (a.pedido_items || [])
+            .map((item) => item.nombre_producto)
+            .join("");
+          valorB = (b.pedido_items || [])
+            .map((item) => item.nombre_producto)
+            .join("");
           break;
-        case 'pavos':
+        case "pavos":
           valorA = calcularPavos(a.pedido_items);
           valorB = calcularPavos(b.pedido_items);
           break;
-        case 'total':
+        case "total":
           valorA = calcularTotal(a.pedido_items);
           valorB = calcularTotal(b.pedido_items);
           break;
-        case 'estado':
+        case "estado":
           valorA = a.estado;
           valorB = b.estado;
           break;
-        case 'created_at':
+        case "created_at":
           valorA = new Date(a.created_at);
           valorB = new Date(b.created_at);
           break;
@@ -756,8 +951,8 @@ const Dashboard = () => {
           valorB = b[ordenamiento.campo];
       }
 
-      if (valorA < valorB) return ordenamiento.direccion === 'asc' ? -1 : 1;
-      if (valorA > valorB) return ordenamiento.direccion === 'asc' ? 1 : -1;
+      if (valorA < valorB) return ordenamiento.direccion === "asc" ? -1 : 1;
+      if (valorA > valorB) return ordenamiento.direccion === "asc" ? 1 : -1;
       return 0;
     });
 
@@ -766,42 +961,38 @@ const Dashboard = () => {
   const indiceInicio = (paginaActual - 1) * pedidosPorPagina;
   const indiceFin = indiceInicio + pedidosPorPagina;
   const pedidosPaginados = pedidosFiltrados.slice(indiceInicio, indiceFin);
+  useEffect(() => {
+    if (paginaActual > Math.max(1, totalPaginas))
+      setPaginaActual(Math.max(1, totalPaginas));
+  }, [paginaActual, totalPaginas]);
 
   const resumen = {
     total: pedidos.length,
-    pagados: pedidos.filter(p => p.estado === 'Pagado').length,
+    pagados: pedidos.filter((p) => p.estado === "Pagado").length,
     // ✅ Incluir ambos estados posibles para pendientes
-    pendientes: pedidos.filter(p => 
-      p.estado === 'Pendiente de pago' || p.estado === 'No Pagado'
+    pendientes: pedidos.filter(
+      (p) => p.estado === "Pendiente de pago" || p.estado === "No Pagado",
     ).length,
-    entregados: pedidos.filter(p => p.entregado).length,
+    entregados: pedidos.filter((p) => p.entregado).length,
     // ✅ Usar ingresos de la tabla dedicada
     ingresoTotal: ingresosTotales.total_ingresos,
     // ✅ Usar directamente el total_pavos_gastados que YA incluye la base inicial
-    pavosEnviados: pavosGastados.total_pavos_gastados
-  };
-
-  const IconoOrden = ({ campo }) => {
-    if (ordenamiento.campo !== campo) {
-      return <span className="text-gray-500">↕️</span>;
-    }
-    return <span>{ordenamiento.direccion === 'asc' ? '↑' : '↓'}</span>;
+    pavosEnviados: pavosGastados.total_pavos_gastados,
   };
 
   const recalcularPavosGastados = async () => {
-    if (!confirm('¿Recalcular los pavos gastados totales?')) return;
+    if (!confirm("¿Recalcular los pavos gastados totales?")) return;
 
     try {
       setLoading(true);
-      const { error } = await supabase.rpc('recalcular_pavos_gastados');
-      
+      const { error } = await supabase.rpc("recalcular_pavos_gastados");
+
       if (error) throw error;
-      
+
       await cargarPavosGastados();
-      alert('Pavos gastados recalculados correctamente');
-      
+      alert("Pavos gastados recalculados correctamente");
     } catch (error) {
-      console.error('Error recalculando pavos gastados:', error);
+      console.error("Error recalculando pavos gastados:", error);
       alert(`Error: ${error.message}`);
     } finally {
       setLoading(false);
@@ -809,19 +1000,18 @@ const Dashboard = () => {
   };
 
   const recalcularIngresosTotales = async () => {
-    if (!confirm('¿Recalcular los ingresos totales?')) return;
+    if (!confirm("¿Recalcular los ingresos totales?")) return;
 
     try {
       setLoading(true);
-      const { error } = await supabase.rpc('recalcular_ingresos_totales');
-      
+      const { error } = await supabase.rpc("recalcular_ingresos_totales");
+
       if (error) throw error;
-      
+
       await cargarIngresosTotales();
-      alert('Ingresos totales recalculados correctamente');
-      
+      alert("Ingresos totales recalculados correctamente");
     } catch (error) {
-      console.error('Error recalculando ingresos totales:', error);
+      console.error("Error recalculando ingresos totales:", error);
       alert(`Error: ${error.message}`);
     } finally {
       setLoading(false);
@@ -830,29 +1020,40 @@ const Dashboard = () => {
 
   // Función para cambiar la base inicial:
   const cambiarPavosBaseInicial = async () => {
-    const nuevaBase = prompt('Ingresa la cantidad de pavos base inicial:', pavosGastados.pavos_base_inicial || 72300);
-    
+    const nuevaBase = prompt(
+      "Ingresa la cantidad de pavos base inicial:",
+      pavosGastados.pavos_base_inicial || 72300,
+    );
+
     if (nuevaBase === null) return; // Usuario canceló
-    
+
     const baseNumerica = parseInt(nuevaBase);
     if (isNaN(baseNumerica) || baseNumerica < 0) {
-      alert('Por favor ingresa un número válido');
+      alert("Por favor ingresa un número válido");
       return;
     }
 
-    if (!confirm(`¿Cambiar la base inicial a ${baseNumerica.toLocaleString()} pavos?`)) return;
+    if (
+      !confirm(
+        `¿Cambiar la base inicial a ${baseNumerica.toLocaleString()} pavos?`,
+      )
+    )
+      return;
 
     try {
       setLoading(true);
-      const { error } = await supabase.rpc('actualizar_pavos_base_inicial', { nueva_base: baseNumerica });
-      
+      const { error } = await supabase.rpc("actualizar_pavos_base_inicial", {
+        nueva_base: baseNumerica,
+      });
+
       if (error) throw error;
-      
+
       await cargarPavosGastados();
-      alert(`Base inicial actualizada a ${baseNumerica.toLocaleString()} pavos`);
-      
+      alert(
+        `Base inicial actualizada a ${baseNumerica.toLocaleString()} pavos`,
+      );
     } catch (error) {
-      console.error('Error actualizando base inicial:', error);
+      console.error("Error actualizando base inicial:", error);
       alert(`Error: ${error.message}`);
     } finally {
       setLoading(false);
@@ -861,1070 +1062,1981 @@ const Dashboard = () => {
 
   // Función para cambiar la base inicial de ingresos:
   const cambiarIngresosBaseInicial = async () => {
-    const nuevaBase = prompt('Ingresa la cantidad de ingresos base inicial:', ingresosTotales.ingresos_base_inicial || 245560);
-    
+    const nuevaBase = prompt(
+      "Ingresa la cantidad de ingresos base inicial:",
+      ingresosTotales.ingresos_base_inicial || 245560,
+    );
+
     if (nuevaBase === null) return; // Usuario canceló
-    
+
     const baseNumerica = parseInt(nuevaBase);
     if (isNaN(baseNumerica) || baseNumerica < 0) {
-      alert('Por favor ingresa un número válido');
+      alert("Por favor ingresa un número válido");
       return;
     }
 
-    if (!confirm(`¿Cambiar la base inicial a $${baseNumerica.toLocaleString()}?`)) return;
+    if (
+      !confirm(`¿Cambiar la base inicial a $${baseNumerica.toLocaleString()}?`)
+    )
+      return;
 
     try {
       setLoading(true);
-      const { error } = await supabase.rpc('actualizar_ingresos_base_inicial', { nueva_base: baseNumerica });
-      
+      const { error } = await supabase.rpc("actualizar_ingresos_base_inicial", {
+        nueva_base: baseNumerica,
+      });
+
       if (error) throw error;
-      
+
       await cargarIngresosTotales();
-      alert(`Base inicial de ingresos actualizada a $${baseNumerica.toLocaleString()}`);
-      
+      alert(
+        `Base inicial de ingresos actualizada a $${baseNumerica.toLocaleString()}`,
+      );
     } catch (error) {
-      console.error('Error actualizando base inicial de ingresos:', error);
+      console.error("Error actualizando base inicial de ingresos:", error);
       alert(`Error: ${error.message}`);
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) {
+  const selectedOrder = pedidos.find((order) => order.id === selectedOrderId);
+  const selectedBot = botStats.find((bot) => bot.account_id === selectedBotId);
+  const availableBots = botStats.filter((bot) => bot.online && !bot.is_pagado);
+  const balance = botStats.reduce(
+    (sum, bot) => sum + Number(bot.pavos || 0),
+    0,
+  );
+  const availableSlots = availableBots.reduce(
+    (sum, bot) => sum + Number(bot.gifts_remaining ?? 0),
+    0,
+  );
+  const paidPending = pedidos.filter(
+    (order) => order.estado === "Pagado" && !orderIsDelivered(order),
+  );
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - 6 + index);
+    const orders = pedidos.filter(
+      (order) =>
+        order.estado === "Pagado" && dayKey(order.created_at) === dayKey(date),
+    );
+    return {
+      label: date.toLocaleDateString("es-CL", {
+        weekday: "short",
+        timeZone: "America/Santiago",
+      }),
+      total: orders.reduce(
+        (sum, order) => sum + calcularTotal(order.pedido_items || []),
+        0,
+      ),
+      count: orders.length,
+    };
+  });
+  const weekTotal = week.reduce((sum, day) => sum + day.total, 0);
+  const weekMax = Math.max(...week.map((day) => day.total), 1);
+  const botViews = [
+    {
+      id: "pendientes",
+      label: "Pendientes",
+      icon: Clock3,
+      count: pendingGifts.length,
+    },
+    { id: "historial", label: "Historial", icon: PackageCheck },
+    { id: "herramientas", label: "Herramientas", icon: Wrench },
+    { id: "tienda", label: "Tienda", icon: ShoppingBag },
+    { id: "amigos", label: "Amigos", icon: Users },
+  ];
+  const catalog = tiendaItems.filter(
+    (item) =>
+      !tiendaBusqueda ||
+      item.nombre.toLowerCase().includes(tiendaBusqueda.toLowerCase()),
+  );
+  const visiblePending = pendingGifts.filter((item) =>
+    `${item.nombre_producto} ${item.pedidos?.username_fortnite || ""} ${item.pedidos?.id || ""}`
+      .toLowerCase()
+      .includes(giftSearch.toLowerCase()),
+  );
+  const visibleHistory = giftHistory.filter((item) =>
+    `${item.nombre_producto} ${item.pedidos?.username_fortnite || ""} ${item.pedidos?.id || ""}`
+      .toLowerCase()
+      .includes(giftSearch.toLowerCase()),
+  );
+  const visibleFriends = friendsList.filter((friend) =>
+    (friend.display_name || friend.id)
+      .toLowerCase()
+      .includes(friendSearch.toLowerCase()),
+  );
+  const updateFilter = (key, value) => {
+    setFiltros((previous) => ({ ...previous, [key]: value }));
+    setPaginaActual(1);
+    setSeleccionarTodos(false);
+  };
+  const resetFilters = () => {
+    setFiltros({
+      cliente: "",
+      productos: "",
+      estado: "todos",
+      entregado: "todos",
+      fechaDesde: "",
+      fechaHasta: "",
+    });
+    setPaginaActual(1);
+  };
+  const refreshDashboard = async () => {
+    if (refreshingDashboard) return;
+    setRefreshingDashboard(true);
+    try {
+      await Promise.all([
+        cargarPedidos(),
+        cargarPavosGastados(),
+        cargarIngresosTotales(),
+        cargarBotStats(),
+        cargarPendientes(),
+        cargarHistorialGifts(),
+      ]);
+      setLastRefresh(new Date());
+    } finally {
+      setRefreshingDashboard(false);
+    }
+  };
+  const exportOrders = () => {
+    const rows = [
+      [
+        "Pedido",
+        "Cliente",
+        "Usuario Epic",
+        "Teléfono",
+        "Estado",
+        "Entrega",
+        "Total CLP",
+        "V-Bucks",
+        "Fecha",
+      ],
+      ...pedidosFiltrados.map((order) => [
+        order.id,
+        order.correo,
+        order.username_fortnite,
+        order.telefono,
+        order.estado,
+        orderIsDelivered(order) ? "Entregado" : "Pendiente",
+        calcularTotal(order.pedido_items || []),
+        calcularPavos(order.pedido_items || []),
+        order.created_at,
+      ]),
+    ];
+    const csv = rows
+      .map((row) =>
+        row
+          .map((value) => {
+            let text = String(value ?? "");
+            if (/^[=+@\-\t\r]/.test(text)) text = `'${text}`;
+            return `"${text.replace(/"/g, '""')}"`;
+          })
+          .join(";"),
+      )
+      .join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `flashstore-pedidos-${dayKey(new Date())}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  };
+  const retryPending = async () => {
+    setScanLoading(true);
+    try {
+      const result = await botFetch("/api/bot/retry-pending", {
+        method: "POST",
+      });
+      setBotMsg(result.message || result.error || "Escaneo solicitado");
+    } catch {
+      setBotMsg(
+        "No se pudo iniciar el escaneo. Revisa la conexión con el backend.",
+      );
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  if (!isAdmin || (loading && pedidos.length === 0)) {
     return (
-      <div className="min-h-screen pt-24 bg-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-300">Cargando dashboard...</p>
+      <div className="fs-admin fs-loading-screen" role="status">
+        <div className="fs-loading-mark">
+          <Zap fill="currentColor" />
         </div>
+        <h1>Preparando tu panel</h1>
+        <p>Consultando pedidos y entregas</p>
+        <LoaderCircle className="fs-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen pt-24 bg-gray-900 text-white">
-      <div className="w-full px-4 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">Dashboard de Administración</h1>
-          <p className="text-gray-400">Gestiona todos los pedidos de la tienda</p>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-2 mb-8 border-b border-gray-700">
+    <div className="fs-admin">
+      <aside className="fs-sidebar">
+        <a className="fs-logo" href="/">
+          <span className="fs-logo-icon">
+            <Zap fill="currentColor" />
+          </span>
+          <span>
+            FLASHSTORE<small>Administración</small>
+          </span>
+        </a>
+        <div className="fs-nav-label">Espacio de trabajo</div>
+        <nav aria-label="Administración">
           <button
-            onClick={() => setTabActivo('pedidos')}
-            className={`px-6 py-3 font-semibold transition rounded-t-lg ${tabActivo === 'pedidos' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-700'}`}
+            className={tabActivo === "pedidos" ? "is-active" : ""}
+            onClick={() => setTabActivo("pedidos")}
+            aria-current={tabActivo === "pedidos" ? "page" : undefined}
           >
-            Pedidos
+            <LayoutDashboard size={19} />
+            Pedidos<span className="fs-nav-count">{resumen.total}</span>
           </button>
           <button
-            onClick={() => setTabActivo('bot')}
-            className={`px-6 py-3 font-semibold transition rounded-t-lg ${tabActivo === 'bot' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-700'}`}
+            className={tabActivo === "bot" ? "is-active" : ""}
+            onClick={() => setTabActivo("bot")}
+            aria-current={tabActivo === "bot" ? "page" : undefined}
           >
-            Bot Manager
+            <Bot size={20} />
+            BotManager
+            {botStats.some((bot) => bot.online) && (
+              <span className="fs-live-dot" />
+            )}
+          </button>
+        </nav>
+        <div className="fs-sidebar-shortcuts">
+          <div className="fs-nav-label">Accesos rápidos</div>
+          <button
+            onClick={() => {
+              setTabActivo("bot");
+              setTabComando("pendientes");
+            }}
+          >
+            <Clock3 size={17} />
+            Entregas pendientes<span>{pendingGifts.length}</span>
+          </button>
+          <button
+            onClick={() => {
+              setTabActivo("bot");
+              setTabComando("historial");
+            }}
+          >
+            <PackageCheck size={17} />
+            Regalos enviados
+          </button>
+          <button onClick={() => setSettingsOpen(true)}>
+            <Settings2 size={17} />
+            Ajustes de métricas
           </button>
         </div>
+        <div className="fs-sidebar-bottom">
+          <div className="fs-sidebar-status">
+            <Activity size={18} />
+            <div>
+              <strong>
+                {botStats.filter((bot) => bot.online).length} de{" "}
+                {botStats.length} bots conectados
+              </strong>
+              <small>{availableSlots} cupos de regalo disponibles</small>
+            </div>
+          </div>
+          <a href="/shop">
+            <ShoppingBag size={17} />
+            Abrir tienda
+            <ExternalLink size={14} />
+          </a>
+          <div className="fs-profile">
+            <span>TF</span>
+            <div>
+              <strong>Tío Flashstore</strong>
+              <small>Administrador</small>
+            </div>
+          </div>
+        </div>
+      </aside>
 
-        {/* ===== BOT MANAGER TAB ===== */}
-        {tabActivo === 'bot' && (() => {
-          const selectedBot = botStats.find(b => b.account_id === selectedBotId);
-          const tiendaFiltrada = tiendaItems.filter(item =>
-            !tiendaBusqueda || item.nombre.toLowerCase().includes(tiendaBusqueda.toLowerCase())
-          );
-          const botsOnline = botStats.filter(b => b.online).length;
-
-          return (
-            <div className="space-y-6">
-
-              {/* Mensaje de estado */}
-              {botMsg && (
-                <div className="px-4 py-3 bg-blue-950 border border-blue-500/50 rounded-xl text-blue-200 flex items-center justify-between">
-                  <span className="text-sm">{botMsg}</span>
-                  <button onClick={() => setBotMsg('')} className="text-blue-400 hover:text-white ml-4 text-lg leading-none">×</button>
-                </div>
+      <div className="fs-workspace">
+        <header className="fs-topbar">
+          <div>
+            <span className="fs-breadcrumb">
+              Administración <ChevronRight size={14} />
+            </span>
+            <strong>
+              {tabActivo === "pedidos" ? "Pedidos" : "BotManager"}
+            </strong>
+          </div>
+          <div className="fs-topbar-right">
+            <span className="fs-date">
+              {new Date().toLocaleDateString("es-CL", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "America/Santiago",
+              })}
+            </span>
+            <span className="fs-avatar">TF</span>
+          </div>
+        </header>
+        <main className="fs-content" id="dashboard-content">
+          <div className="fs-page-heading">
+            <div>
+              <p className="fs-eyebrow">Tu operación, en un solo lugar</p>
+              <h1>
+                {tabActivo === "pedidos" ? "Gestión de pedidos" : "BotManager"}
+              </h1>
+              <p>
+                {tabActivo === "pedidos"
+                  ? "Controla tus ventas y sigue cada entrega."
+                  : "Supervisa tus cuentas y gestiona los regalos de Fortnite."}
+              </p>
+            </div>
+            <div className="fs-heading-actions">
+              {lastRefresh && (
+                <span className="fs-last-update">
+                  Actualizado {formatTime(lastRefresh)}
+                </span>
               )}
+              <button
+                className="fs-button"
+                onClick={refreshDashboard}
+                disabled={refreshingDashboard}
+              >
+                <RefreshCw
+                  size={16}
+                  className={refreshingDashboard ? "fs-spin" : ""}
+                />
+                Actualizar
+              </button>
+              {tabActivo === "pedidos" && (
+                <button
+                  className="fs-button fs-button-primary"
+                  onClick={exportOrders}
+                  disabled={!pedidosFiltrados.length}
+                >
+                  <Download size={16} />
+                  Exportar CSV
+                </button>
+              )}
+            </div>
+          </div>
 
-              {/* Header */}
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-white">Bot Manager</h2>
-                  <p className="text-sm text-gray-400 mt-0.5">
-                    <span className={`inline-flex items-center gap-1.5 ${botsOnline > 0 ? 'text-green-400' : 'text-gray-500'}`}>
-                      <span className={`w-2 h-2 rounded-full ${botsOnline > 0 ? 'bg-green-400 animate-pulse' : 'bg-gray-500'}`} />
-                      {botsOnline} bot{botsOnline !== 1 ? 's' : ''} online
-                    </span>
-                  </p>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  <button
-                    onClick={cargarBotStats}
-                    disabled={botLoading}
-                    className="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded-xl border border-gray-600 transition disabled:opacity-50"
-                  >
-                    <span className={botLoading ? 'animate-spin' : ''}>↻</span> Actualizar
-                  </button>
-                  <button
-                    onClick={refreshBalances}
-                    disabled={botLoading}
-                    className="flex items-center gap-2 px-4 py-2 bg-yellow-600/20 hover:bg-yellow-600/30 text-yellow-400 text-sm rounded-xl border border-yellow-600/40 transition disabled:opacity-50"
-                  >
-                    💰 Sincronizar Saldos
-                  </button>
-                  <button
-                    onClick={async () => { if (!confirm('¿Recargar todos los bots?')) return; const d = await botFetch('/api/bot/reload', { method: 'POST' }); setBotMsg(d?.message || 'Recarga enviada'); }}
-                    disabled={botLoading}
-                    className="flex items-center gap-2 px-4 py-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 text-sm rounded-xl border border-purple-600/40 transition disabled:opacity-50"
-                  >
-                    ⟳ Recargar Bots
-                  </button>
-                </div>
+          {botMsg && (
+            <div className="fs-notice" role="status">
+              <Info size={19} />
+              <span>{botMsg}</span>
+              <button
+                className="fs-icon-button"
+                aria-label="Cerrar aviso"
+                onClick={() => setBotMsg("")}
+              >
+                <X size={17} />
+              </button>
+            </div>
+          )}
+
+          {tabActivo === "pedidos" ? (
+            <>
+              <div className="fs-metrics">
+                <Metric
+                  icon={Wallet}
+                  label="Ingresos acumulados"
+                  value={CLP.format(resumen.ingresoTotal)}
+                  detail="Total registrado en la tienda"
+                  tone="yellow"
+                />
+                <Metric
+                  icon={ShoppingBag}
+                  label="Pedidos recibidos"
+                  value={number(resumen.total)}
+                  detail={`${resumen.pagados} con pago confirmado`}
+                />
+                <Metric
+                  icon={Clock3}
+                  label="Por entregar"
+                  value={number(paidPending.length)}
+                  detail="Pedidos pagados sin completar"
+                  tone="orange"
+                />
+                <Metric
+                  icon={PackageCheck}
+                  label="V-Bucks enviados"
+                  value={number(resumen.pavosEnviados)}
+                  detail={`${pedidos.filter(orderIsDelivered).length} pedidos completados`}
+                  tone="green"
+                />
               </div>
 
-              {/* Bot cards */}
-              {!botLoading && botStats.length === 0 && (
-                <div className="text-center py-20 text-gray-500 bg-gray-800/30 rounded-2xl border border-gray-700/50">
-                  <p className="text-4xl mb-3">🤖</p>
-                  <p>No hay bots registrados o no se pudo conectar.</p>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {botStats.map((bot) => (
-                  <div
-                    key={bot.account_id}
-                    className={`relative bg-gray-800/60 rounded-2xl border overflow-hidden transition-all
-                      ${bot.online ? 'border-green-500/25' : 'border-gray-700/50'}
-                      ${selectedBotId === bot.account_id ? 'ring-2 ring-blue-500 bg-gray-800' : 'hover:bg-gray-800/90'}
-                    `}
-                  >
-                    {/* Top accent bar */}
-                    <div className={`h-1 w-full ${bot.online ? 'bg-gradient-to-r from-green-500 to-emerald-400' : 'bg-gray-700'}`} />
-
-                    <div className="p-5">
-                      {/* Header */}
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-white text-base truncate">{bot.display_name || bot.account_id}</h3>
-                          <p className="text-xs text-gray-500 font-mono truncate">{bot.account_id}</p>
-                        </div>
-                        <div className="flex flex-col gap-1.5 items-end ml-3 shrink-0">
-                          <span className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border
-                            ${bot.online
-                              ? 'bg-green-500/10 text-green-400 border-green-500/30'
-                              : 'bg-gray-700/50 text-gray-400 border-gray-600/50'}`}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${bot.online ? 'bg-green-400 animate-pulse' : 'bg-gray-500'}`} />
-                            {bot.online ? 'Online' : 'Offline'}
-                          </span>
-                          <span className={`px-2.5 py-0.5 text-xs rounded-full border
-                            ${bot.is_pagado
-                              ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}`}
-                          >
-                            {bot.is_pagado ? 'Sin saldo' : 'Con saldo'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Stats */}
-                      <div className="grid grid-cols-3 gap-2 mb-4">
-                        <div className="bg-gray-900/50 rounded-xl p-3 text-center border border-gray-700/30">
-                          <p className="text-yellow-400 font-bold text-lg leading-tight">{(bot.pavos ?? 0).toLocaleString()}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">V-Bucks</p>
-                        </div>
-                        <div className="bg-gray-900/50 rounded-xl p-3 text-center border border-gray-700/30">
-                          <p className="text-purple-400 font-bold text-lg leading-tight">{bot.gifts_sent ?? 0}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">Regalos</p>
-                        </div>
-                        <div className="bg-gray-900/50 rounded-xl p-3 text-center border border-gray-700/30">
-                          <p className="text-blue-400 font-bold text-lg leading-tight">{bot.friends_count ?? 0}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">Amigos</p>
-                        </div>
-                      </div>
-
-                      {/* Gift slots */}
-                      <div className="bg-gray-900/40 rounded-xl p-3 mb-4 border border-gray-700/30">
-                        <div className="flex items-center justify-between mb-2.5">
-                          <p className="text-xs text-gray-400 font-medium">Slots de regalo hoy</p>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-white">{bot.gifts_remaining ?? 5}/5</span>
-                            <button
-                              onClick={() => sincronizarGifts(bot.account_id, bot.display_name)}
-                              className="text-xs text-blue-400 hover:text-blue-300 transition"
-                              title="Sincronizar"
-                            >
-                              ↻
-                            </button>
-                          </div>
-                        </div>
-                        <div className="flex gap-1.5">
-                          {[...Array(5)].map((_, i) => (
-                            <div
-                              key={i}
-                              className={`flex-1 h-2 rounded-full transition-all ${i < (bot.gifts_remaining ?? 5) ? 'bg-green-400' : 'bg-gray-600'}`}
-                            />
-                          ))}
-                        </div>
-                        {bot.gift_timestamps?.length > 0 && (
-                          <div className="mt-2.5 space-y-1 border-t border-gray-700/50 pt-2">
-                            {bot.gift_timestamps.map((ts, i) => {
-                              const env = new Date(ts);
-                              const lib = new Date(env.getTime() + 86400000);
-                              return (
-                                <div key={i} className="flex justify-between text-xs">
-                                  <span className="text-gray-400">
-                                    Slot {i+1}: {env.toLocaleDateString('es-CL', {day:'2-digit', month:'2-digit'})} {env.toLocaleTimeString('es-CL', {hour:'2-digit', minute:'2-digit'})}
-                                  </span>
-                                  <span className="text-yellow-500/70" title="Libera slot">
-                                    ↺ libera {lib.toLocaleDateString('es-CL', {day:'2-digit', month:'2-digit'})} {lib.toLocaleTimeString('es-CL', {hour:'2-digit', minute:'2-digit'})}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => setSelectedBotId(bot.account_id)}
-                          className={`flex-1 py-2 text-xs font-semibold rounded-xl transition
-                            ${selectedBotId === bot.account_id
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-gray-700/80 text-gray-300 hover:bg-gray-700'}`}
-                        >
-                          {selectedBotId === bot.account_id ? '✓ Seleccionado' : 'Seleccionar'}
-                        </button>
-                        {bot.is_pagado && (
-                          <button
-                            onClick={() => reactivarBot(bot.account_id, bot.display_name)}
-                            className="flex-1 py-2 bg-orange-600/80 text-white text-xs font-semibold rounded-xl hover:bg-orange-600 transition"
-                          >
-                            Reactivar
-                          </button>
-                        )}
+              <div className="fs-overview-grid">
+                <section className="fs-panel fs-revenue">
+                  <div className="fs-section-heading">
+                    <div>
+                      <h2>Ventas de los últimos 7 días</h2>
+                      <p>Importe de pedidos con pago confirmado</p>
+                    </div>
+                    <span className="fs-tag">CLP</span>
+                  </div>
+                  <div className="fs-revenue-body">
+                    <div className="fs-revenue-value">
+                      <strong>{CLP.format(weekTotal)}</strong>
+                      <span>
+                        {week.reduce((sum, day) => sum + day.count, 0)} pedidos
+                        pagados
+                      </span>
+                      <div className="fs-chart-key">
+                        <i />
+                        Ingresos por fecha del pedido
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Panel de comandos */}
-              {botStats.length > 0 && (
-                <div className="bg-gray-800/50 rounded-2xl border border-gray-700/50 overflow-hidden">
-
-                  {/* Sub-tabs */}
-                  <div className="flex items-center justify-between px-5 pt-1 pb-0 border-b border-gray-700/50 flex-wrap gap-2 overflow-x-auto">
-                    <div className="flex gap-0.5">
-                      {[
-                        { id: 'herramientas', label: '🔧 Herramientas' },
-                        { id: 'historial',    label: '📦 Historial' },
-                        { id: 'pendientes',   label: `⏳ Pendientes${pendingGifts.length > 0 ? ` (${pendingGifts.length})` : ''}` },
-                        { id: 'tienda',       label: '🛒 Tienda' },
-                        { id: 'amigos',       label: `👥 Amigos${friendsList.length > 0 ? ` (${friendsList.length})` : ''}` },
-                      ].map(t => (
-                        <button
-                          key={t.id}
-                          onClick={() => setTabComando(t.id)}
-                          className={`px-4 py-3 text-sm font-medium border-b-2 transition whitespace-nowrap
-                            ${tabComando === t.id
-                              ? 'border-blue-500 text-white'
-                              : 'border-transparent text-gray-400 hover:text-gray-200'}`}
+                    <div
+                      className="fs-chart"
+                      role="img"
+                      aria-label={week
+                        .map((day) => `${day.label}: ${CLP.format(day.total)}`)
+                        .join(". ")}
+                    >
+                      {week.map((day, index) => (
+                        <div
+                          key={index}
+                          className="fs-chart-column"
+                          title={`${day.label}: ${CLP.format(day.total)}`}
                         >
-                          {t.label}
-                        </button>
+                          <div
+                            className={`fs-chart-bar ${index === 6 ? "is-today" : ""}`}
+                            style={{
+                              height: `${day.total ? Math.max(5, (day.total / weekMax) * 100) : 2}%`,
+                            }}
+                          />
+                          <span>{day.label.replace(".", "")}</span>
+                        </div>
                       ))}
                     </div>
-                    {botStats.length > 1 && (
-                      <select
-                        value={selectedBotId}
-                        onChange={(e) => setSelectedBotId(e.target.value)}
-                        className="px-3 py-1.5 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none mb-1"
-                      >
-                        {botStats.map(b => (
-                          <option key={b.account_id} value={b.account_id}>{b.display_name}</option>
-                        ))}
-                      </select>
-                    )}
                   </div>
+                </section>
+                <section className="fs-panel fs-order-overview">
+                  <div className="fs-section-heading">
+                    <h2>Estado de la operación</h2>
+                    <Activity size={18} />
+                  </div>
+                  {[
+                    {
+                      label: "Pagados por entregar",
+                      value: paidPending.length,
+                      icon: Package,
+                      tone: "yellow",
+                      action: () => {
+                        updateFilter("estado", "pagado");
+                        updateFilter("entregado", "no");
+                      },
+                    },
+                    {
+                      label: "Esperando pago",
+                      value: pedidos.filter((order) =>
+                        isAwaitingPayment(order.estado),
+                      ).length,
+                      icon: CreditCard,
+                      tone: "orange",
+                      action: () => {
+                        resetFilters();
+                        setFiltros((previous) => ({
+                          ...previous,
+                          estado: "pendiente de pago",
+                        }));
+                      },
+                    },
+                    {
+                      label: "Entregados",
+                      value: pedidos.filter(orderIsDelivered).length,
+                      icon: CheckCircle2,
+                      tone: "green",
+                      action: () => {
+                        resetFilters();
+                        setFiltros((previous) => ({
+                          ...previous,
+                          entregado: "si",
+                        }));
+                      },
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      onClick={item.action}
+                      className="fs-operation-row"
+                    >
+                      <span className={`fs-operation-icon tone-${item.tone}`}>
+                        <item.icon size={17} />
+                      </span>
+                      <span>{item.label}</span>
+                      <strong>{number(item.value)}</strong>
+                      <ChevronRight size={15} />
+                    </button>
+                  ))}
+                </section>
+              </div>
 
-                  <div className="p-6">
-
-                    {/* === HERRAMIENTAS === */}
-                    {tabComando === 'herramientas' && (
-                      <div className="space-y-8">
-
-                        {/* Verificar / Agregar amigo */}
-                        <div>
-                          <h4 className="text-sm font-semibold text-gray-200 mb-3">Verificar / Agregar amigo</h4>
-                          <div className="flex flex-col sm:flex-row gap-3">
+              <section className="fs-panel fs-orders-panel" aria-busy={loading}>
+                <div className="fs-section-heading fs-orders-heading">
+                  <div>
+                    <h2>
+                      Todos los pedidos{" "}
+                      <span className="fs-tag">{pedidosFiltrados.length}</span>
+                    </h2>
+                    <p>
+                      Consulta el detalle para gestionar el pago y la entrega.
+                    </p>
+                  </div>
+                  <button
+                    className={`fs-button ${showFilters ? "is-selected" : ""}`}
+                    onClick={() => setShowFilters(!showFilters)}
+                    aria-expanded={showFilters}
+                  >
+                    <SlidersHorizontal size={16} />
+                    Filtros
+                  </button>
+                </div>
+                <div className="fs-order-toolbar">
+                  <div className="fs-filter-tabs" aria-label="Filtrar pedidos">
+                    {[
+                      { label: "Todos", state: "todos", delivered: "todos" },
+                      {
+                        label: "Por entregar",
+                        state: "pagado",
+                        delivered: "no",
+                      },
+                      {
+                        label: "Sin pagar",
+                        state: "pendiente de pago",
+                        delivered: "todos",
+                      },
+                      { label: "Entregados", state: "todos", delivered: "si" },
+                    ].map((tab) => (
+                      <button
+                        key={tab.label}
+                        className={
+                          filtros.estado === tab.state &&
+                          filtros.entregado === tab.delivered
+                            ? "is-active"
+                            : ""
+                        }
+                        onClick={() => {
+                          updateFilter("estado", tab.state);
+                          updateFilter("entregado", tab.delivered);
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="fs-search">
+                    <Search size={17} />
+                    <input
+                      aria-label="Buscar pedidos"
+                      placeholder="Buscar cliente, Epic o ID…"
+                      value={filtros.cliente}
+                      onChange={(event) =>
+                        updateFilter("cliente", event.target.value)
+                      }
+                    />
+                  </label>
+                </div>
+                {showFilters && (
+                  <div className="fs-expanded-filters">
+                    <label>
+                      Producto
+                      <input
+                        value={filtros.productos}
+                        onChange={(event) =>
+                          updateFilter("productos", event.target.value)
+                        }
+                        placeholder="Nombre del producto"
+                      />
+                    </label>
+                    <label>
+                      Estado de pago
+                      <select
+                        value={filtros.estado}
+                        onChange={(event) =>
+                          updateFilter("estado", event.target.value)
+                        }
+                      >
+                        <option value="todos">Todos los estados</option>
+                        <option value="pagado">Pagado</option>
+                        <option value="pendiente de pago">
+                          Esperando pago
+                        </option>
+                        <option value="rechazado">Rechazado</option>
+                        <option value="anulado">Anulado</option>
+                      </select>
+                    </label>
+                    <label>
+                      Desde
+                      <input
+                        type="date"
+                        value={filtros.fechaDesde}
+                        onChange={(event) =>
+                          updateFilter("fechaDesde", event.target.value)
+                        }
+                      />
+                    </label>
+                    <label>
+                      Hasta
+                      <input
+                        type="date"
+                        value={filtros.fechaHasta}
+                        onChange={(event) =>
+                          updateFilter("fechaHasta", event.target.value)
+                        }
+                      />
+                    </label>
+                    <button className="fs-button" onClick={resetFilters}>
+                      Limpiar filtros
+                    </button>
+                  </div>
+                )}
+                {pedidosSeleccionados.size > 0 && (
+                  <div className="fs-bulk-bar">
+                    <span>
+                      {pedidosSeleccionados.size} pedidos seleccionados
+                    </span>
+                    <button
+                      className="fs-button fs-button-danger"
+                      onClick={eliminarPedidosSeleccionados}
+                    >
+                      <Trash2 size={15} />
+                      Eliminar seleccionados
+                    </button>
+                    <button
+                      className="fs-icon-button"
+                      onClick={() => {
+                        setPedidosSeleccionados(new Set());
+                        setSeleccionarTodos(false);
+                      }}
+                      aria-label="Quitar selección"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+                <div className="fs-table-scroll">
+                  <table className="fs-table">
+                    <thead>
+                      <tr>
+                        <th className="fs-checkbox-cell">
+                          <input
+                            type="checkbox"
+                            aria-label="Seleccionar pedidos de esta página"
+                            checked={
+                              pedidosPaginados.length > 0 &&
+                              pedidosPaginados.every((order) =>
+                                pedidosSeleccionados.has(order.id),
+                              )
+                            }
+                            onChange={manejarSeleccionarTodos}
+                          />
+                        </th>
+                        <th>
+                          <button
+                            onClick={() => manejarOrdenamiento("created_at")}
+                          >
+                            Pedido
+                            <ArrowDownUp size={13} />
+                          </button>
+                        </th>
+                        <th>
+                          <button
+                            onClick={() => manejarOrdenamiento("cliente")}
+                          >
+                            Cliente
+                            <ArrowDownUp size={13} />
+                          </button>
+                        </th>
+                        <th>Productos</th>
+                        <th>
+                          <button onClick={() => manejarOrdenamiento("total")}>
+                            Total
+                            <ArrowDownUp size={13} />
+                          </button>
+                        </th>
+                        <th>Pago</th>
+                        <th>Entrega</th>
+                        <th>
+                          <span className="fs-sr-only">Acciones</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pedidosPaginados.map((order) => (
+                        <tr
+                          key={order.id}
+                          className={
+                            pedidosSeleccionados.has(order.id)
+                              ? "is-checked"
+                              : ""
+                          }
+                        >
+                          <td>
                             <input
-                              type="text"
-                              placeholder="Nombre de usuario Epic..."
-                              value={friendInput}
-                              onChange={(e) => { setFriendInput(e.target.value); setFriendResult(null); }}
-                              onKeyDown={(e) => e.key === 'Enter' && verificarAmigo()}
-                              className="flex-1 px-4 py-2.5 bg-gray-700/80 border border-gray-600/50 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm"
+                              type="checkbox"
+                              aria-label={`Seleccionar pedido ${order.id}`}
+                              checked={pedidosSeleccionados.has(order.id)}
+                              onChange={() => manejarSeleccionPedido(order.id)}
                             />
-                            <button onClick={verificarAmigo} disabled={friendLoading} className="px-4 py-2.5 bg-blue-600 text-white text-sm rounded-xl hover:bg-blue-700 transition disabled:opacity-50 whitespace-nowrap">
-                              {friendLoading ? 'Buscando...' : 'Ver si es amigo'}
-                            </button>
-                            <button onClick={agregarAmigo} disabled={friendLoading} className="px-4 py-2.5 bg-green-600 text-white text-sm rounded-xl hover:bg-green-700 transition disabled:opacity-50 whitespace-nowrap">
-                              Agregar amigo
-                            </button>
-                          </div>
-                          {friendResult && (
-                            <div className="mt-4 p-4 bg-gray-700/50 rounded-xl border border-gray-600/30">
-                              <p className="text-white font-semibold mb-3">
-                                {friendResult.display_name || friendInput}
-                                <span className="text-gray-400 text-xs ml-2 font-mono">{friendResult.epic_id}</span>
-                              </p>
-                              <div className="flex flex-col gap-2">
-                                {(friendResult.bots || []).map((b) => (
-                                  <div key={b.bot_account_id} className="flex items-center justify-between bg-gray-600/50 rounded-lg px-4 py-2.5">
-                                    <span className="text-white text-sm">{b.bot_display_name}</span>
-                                    {b.es_amigo ? (
-                                      <span className={`text-xs px-2.5 py-1 rounded-full ${b.tiempo_amistad_horas >= 48 ? 'bg-green-900/50 text-green-400' : 'bg-yellow-900/50 text-yellow-400'}`}>
-                                        {b.tiempo_amistad_horas >= 48
-                                          ? `${Math.floor(b.tiempo_amistad_horas / 24)}d — puede regalar`
-                                          : `${b.tiempo_amistad_horas?.toFixed(0)}h — faltan ${(48 - b.tiempo_amistad_horas).toFixed(0)}h`}
-                                      </span>
-                                    ) : (
-                                      <span className="text-xs px-2.5 py-1 rounded-full bg-red-900/50 text-red-400">No es amigo</span>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {friendResult?.error && <p className="mt-3 text-red-400 text-sm">{friendResult.error}</p>}
-                        </div>
-
-                        <div className="border-t border-gray-700/50" />
-
-                        {/* Enviar regalo manual */}
-                        <div>
-                          <h4 className="text-sm font-semibold text-gray-200 mb-3">Enviar regalo manualmente</h4>
-                          <div className="flex gap-2 mb-3">
-                            <input
-                              type="text"
-                              placeholder="Nombre Epic del destinatario..."
-                              value={regaloEpicName}
-                              onChange={(e) => setRegaloEpicName(e.target.value)}
-                              className="flex-1 px-3 py-2.5 bg-gray-700/80 border border-gray-600/50 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:outline-none text-sm"
-                            />
-                            <input
-                              type="text"
-                              placeholder="Buscar item..."
-                              value={tiendaBusqueda}
-                              onChange={(e) => setTiendaBusqueda(e.target.value)}
-                              className="flex-1 px-3 py-2.5 bg-gray-700/80 border border-gray-600/50 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:outline-none text-sm"
-                            />
-                          </div>
-                          {tiendaLoading ? (
-                            <p className="text-gray-400 text-sm">Cargando tienda...</p>
-                          ) : (
-                            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2 max-h-56 overflow-y-auto pr-1">
-                              {tiendaFiltrada.slice(0, 80).map((item) => (
-                                <div
-                                  key={item.offer_id}
-                                  onClick={() => setRegaloSelectedItem(item)}
-                                  title={`${item.nombre} — ${item.precio_vbucks.toLocaleString()} V-Bucks`}
-                                  className={`rounded-xl cursor-pointer border transition overflow-hidden
-                                    ${regaloSelectedItem?.offer_id === item.offer_id
-                                      ? 'border-purple-500 ring-2 ring-purple-500/50'
-                                      : 'border-gray-600/50 hover:border-gray-400'}`}
-                                >
-                                  {item.imagen
-                                    ? <img src={item.imagen} alt={item.nombre} className="w-full aspect-square object-cover" />
-                                    : <div className="w-full aspect-square bg-gray-700 flex items-center justify-center"><span className="text-gray-500 text-xs text-center px-1 leading-tight">{item.nombre}</span></div>
-                                  }
-                                  <div className="px-1 py-0.5 bg-gray-800/80">
-                                    <p className="text-yellow-400 text-xs font-bold text-center">{item.precio_vbucks.toLocaleString()}</p>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          {regaloSelectedItem && (
-                            <div className="mt-3 p-3.5 bg-purple-900/20 border border-purple-700/40 rounded-xl flex items-center justify-between gap-3">
-                              <div>
-                                <p className="text-white text-sm font-semibold">{regaloSelectedItem.nombre}</p>
-                                <p className="text-yellow-400 text-xs mt-0.5">{regaloSelectedItem.precio_vbucks.toLocaleString()} V-Bucks</p>
-                              </div>
-                              <button
-                                onClick={enviarRegaloManual}
-                                disabled={regaloLoading || !regaloEpicName.trim()}
-                                className="px-4 py-2 bg-purple-600 text-white text-sm rounded-xl hover:bg-purple-700 disabled:opacity-50 transition whitespace-nowrap"
-                              >
-                                {regaloLoading ? 'Enviando...' : 'Enviar Regalo'}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="border-t border-gray-700/50" />
-
-                        {/* Actualizar V-Bucks manualmente */}
-                        <div>
-                          <h4 className="text-sm font-semibold text-gray-200 mb-3">
-                            Actualizar V-Bucks — <span className="text-yellow-400">{selectedBot?.display_name}</span>
-                          </h4>
-                          <div className="flex gap-3 max-w-sm">
-                            <input
-                              type="number"
-                              placeholder="V-Bucks"
-                              value={pavosInput[selectedBotId] || ''}
-                              onChange={(e) => setPavosInput(prev => ({ ...prev, [selectedBotId]: e.target.value }))}
-                              className="flex-1 px-3 py-2.5 bg-gray-700/80 border border-gray-600/50 rounded-xl text-white text-sm focus:ring-2 focus:ring-yellow-500 focus:outline-none"
-                            />
+                          </td>
+                          <td>
                             <button
-                              onClick={() => setPavos(selectedBotId, selectedBot?.display_name)}
-                              className="px-4 py-2 bg-yellow-600 text-white text-sm rounded-xl hover:bg-yellow-700 transition"
+                              className="fs-order-id"
+                              onClick={() => setSelectedOrderId(order.id)}
                             >
-                              Guardar
+                              #{order.id.slice(0, 8).toUpperCase()}
                             </button>
-                          </div>
+                            <small>{formatDate(order.created_at)}</small>
+                          </td>
+                          <td>
+                            <div className="fs-customer">
+                              <span className="fs-customer-avatar">
+                                {String(
+                                  order.username_fortnite ||
+                                    order.correo ||
+                                    "?",
+                                )
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </span>
+                              <div>
+                                <strong>
+                                  {order.username_fortnite ||
+                                    "Sin usuario Epic"}
+                                </strong>
+                                <small>{order.correo || "Sin correo"}</small>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <strong className="fs-product-name">
+                              {order.pedido_items?.[0]?.nombre_producto ||
+                                "Sin productos"}
+                            </strong>
+                            <small>
+                              {order.pedido_items?.length > 1
+                                ? `+${order.pedido_items.length - 1} producto(s) más`
+                                : `${order.pedido_items?.[0]?.cantidad || 1} unidad(es)`}
+                            </small>
+                          </td>
+                          <td>
+                            <strong className="fs-amount">
+                              {CLP.format(
+                                calcularTotal(order.pedido_items || []),
+                              )}
+                            </strong>
+                            <small>
+                              {number(calcularPavos(order.pedido_items || []))}{" "}
+                              V-Bucks
+                            </small>
+                          </td>
+                          <td>
+                            <StatusBadge state={order.estado} />
+                          </td>
+                          <td>
+                            <span
+                              className={`fs-badge ${orderIsDelivered(order) ? "tone-green" : "tone-muted"}`}
+                            >
+                              {orderIsDelivered(order) ? (
+                                <Check size={13} />
+                              ) : (
+                                <Clock3 size={13} />
+                              )}
+                              {orderIsDelivered(order)
+                                ? "Entregado"
+                                : "Pendiente"}
+                            </span>
+                          </td>
+                          <td>
+                            <button
+                              className="fs-icon-button"
+                              aria-label={`Ver detalle del pedido ${order.id}`}
+                              onClick={() => setSelectedOrderId(order.id)}
+                            >
+                              <MoreHorizontal size={20} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {!pedidosPaginados.length && (
+                  <EmptyState
+                    icon={Search}
+                    title="No encontramos pedidos"
+                    description="Prueba otra búsqueda o limpia los filtros."
+                    action={
+                      <button className="fs-button" onClick={resetFilters}>
+                        Limpiar filtros
+                      </button>
+                    }
+                  />
+                )}
+                <div className="fs-pagination">
+                  <span>
+                    {pedidosFiltrados.length ? indiceInicio + 1 : 0}–
+                    {Math.min(indiceFin, pedidosFiltrados.length)} de{" "}
+                    {pedidosFiltrados.length} pedidos
+                  </span>
+                  <div>
+                    <button
+                      className="fs-icon-button"
+                      aria-label="Página anterior"
+                      disabled={paginaActual <= 1}
+                      onClick={() =>
+                        setPaginaActual((page) => Math.max(1, page - 1))
+                      }
+                    >
+                      <ChevronLeft size={17} />
+                    </button>
+                    <span>
+                      Página {paginaActual} de {Math.max(totalPaginas, 1)}
+                    </span>
+                    <button
+                      className="fs-icon-button"
+                      aria-label="Página siguiente"
+                      disabled={paginaActual >= totalPaginas}
+                      onClick={() =>
+                        setPaginaActual((page) =>
+                          Math.min(totalPaginas, page + 1),
+                        )
+                      }
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </>
+          ) : (
+            <>
+              <div className="fs-metrics">
+                <Metric
+                  icon={Bot}
+                  label="Bots conectados"
+                  value={`${botStats.filter((bot) => bot.online).length} / ${botStats.length}`}
+                  detail={`${availableBots.length} habilitados para enviar`}
+                  tone="green"
+                />
+                <Metric
+                  icon={Wallet}
+                  label="Saldo de las cuentas"
+                  value={number(balance)}
+                  detail="V-Bucks registrados"
+                  tone="yellow"
+                />
+                <Metric
+                  icon={Gift}
+                  label="Cupos disponibles"
+                  value={number(availableSlots)}
+                  detail="En bots conectados y habilitados"
+                />
+                <Metric
+                  icon={Clock3}
+                  label="Regalos pendientes"
+                  value={number(pendingGifts.length)}
+                  detail={`${pendingGifts.filter((item) => Number(item.bot_gift_attempts) >= 5).length} requieren revisión`}
+                  tone="orange"
+                />
+              </div>
+              <div className="fs-fleet-heading">
+                <div>
+                  <h2>Tus cuentas</h2>
+                  <p>
+                    Selecciona una cuenta para administrar saldo y amistades.
+                  </p>
+                </div>
+                <div className="fs-inline-actions">
+                  <button
+                    className="fs-button"
+                    onClick={refreshBalances}
+                    disabled={botLoading}
+                  >
+                    <RefreshCw size={15} />
+                    Sincronizar saldos
+                  </button>
+                  <button
+                    className="fs-button"
+                    onClick={async () => {
+                      if (!confirm("¿Recargar todos los bots?")) return;
+                      try {
+                        const data = await botFetch("/api/bot/reload", {
+                          method: "POST",
+                        });
+                        setBotMsg(
+                          data.message || data.error || "Recarga solicitada",
+                        );
+                        await cargarBotStats();
+                      } catch {
+                        setBotMsg("No se pudieron recargar los bots");
+                      }
+                    }}
+                    disabled={botLoading}
+                  >
+                    <RotateCw size={15} />
+                    Recargar cuentas
+                  </button>
+                </div>
+              </div>
+              {botStats.length === 0 ? (
+                <section className="fs-panel">
+                  <EmptyState
+                    icon={Bot}
+                    title={
+                      botLoading
+                        ? "Consultando cuentas…"
+                        : "No hay cuentas disponibles"
+                    }
+                    description="Actualiza para volver a consultar el administrador de bots."
+                    action={
+                      <button
+                        className="fs-button"
+                        onClick={cargarBotStats}
+                        disabled={botLoading}
+                      >
+                        Actualizar cuentas
+                      </button>
+                    }
+                  />
+                </section>
+              ) : (
+                <div className="fs-bot-grid">
+                  {botStats.map((bot) => (
+                    <section
+                      key={bot.account_id}
+                      className={`fs-panel fs-bot-card ${selectedBotId === bot.account_id ? "is-selected" : ""}`}
+                    >
+                      <div className="fs-bot-identity">
+                        <span className="fs-bot-avatar">
+                          <Bot size={25} />
+                        </span>
+                        <div>
+                          <h3>{bot.display_name || "Cuenta Fortnite"}</h3>
+                          <small title={bot.account_id}>
+                            {bot.account_id.slice(0, 12)}…
+                          </small>
+                        </div>
+                        <span
+                          className={`fs-badge ${bot.online ? "tone-green" : "tone-muted"}`}
+                        >
+                          {bot.online ? "Conectado" : "Desconectado"}
+                        </span>
+                      </div>
+                      <div className="fs-bot-balance">
+                        <strong>{number(bot.pavos)}</strong>
+                        <span>V-Bucks</span>
+                        {bot.is_pagado && (
+                          <span className="fs-badge tone-orange">
+                            Envíos pausados
+                          </span>
+                        )}
+                      </div>
+                      <div className="fs-slot-heading">
+                        <span>Cupos de regalo</span>
+                        <strong>
+                          {bot.gifts_remaining ?? 0}
+                          <small> / 5 disponibles</small>
+                        </strong>
+                        <button
+                          className="fs-icon-button"
+                          title="Sincronizar cupos"
+                          onClick={() =>
+                            sincronizarGifts(bot.account_id, bot.display_name)
+                          }
+                        >
+                          <RefreshCw size={14} />
+                        </button>
+                      </div>
+                      <div
+                        className="fs-slots"
+                        aria-label={`${bot.gifts_remaining ?? 0} de 5 cupos disponibles`}
+                      >
+                        {Array.from({ length: 5 }, (_, index) => (
+                          <span
+                            key={index}
+                            className={
+                              index < Number(bot.gifts_remaining ?? 0)
+                                ? "is-available"
+                                : ""
+                            }
+                          />
+                        ))}
+                      </div>
+                      <div className="fs-bot-mini-stats">
+                        <span>
+                          <Users size={14} />
+                          {number(bot.friends_count)} amigos
+                        </span>
+                        <span>
+                          <Gift size={14} />
+                          {number(bot.gifts_sent)} enviados
+                        </span>
+                      </div>
+                      {bot.error && (
+                        <p className="fs-inline-error">
+                          <CircleAlert size={15} />
+                          {bot.error}
+                        </p>
+                      )}
+                      <button
+                        className={`fs-button fs-full-width ${selectedBotId === bot.account_id ? "fs-button-primary" : ""}`}
+                        onClick={() => setSelectedBotId(bot.account_id)}
+                      >
+                        {selectedBotId === bot.account_id && (
+                          <Check size={16} />
+                        )}
+                        {selectedBotId === bot.account_id
+                          ? "Cuenta seleccionada"
+                          : "Seleccionar cuenta"}
+                      </button>
+                    </section>
+                  ))}
+                </div>
+              )}
+
+              <section className="fs-panel fs-bot-console">
+                <div
+                  className="fs-console-tabs"
+                  role="tablist"
+                  aria-label="BotManager"
+                >
+                  {botViews.map((view) => (
+                    <button
+                      role="tab"
+                      aria-selected={tabComando === view.id}
+                      key={view.id}
+                      className={tabComando === view.id ? "is-active" : ""}
+                      onClick={() => {
+                        setTabComando(view.id);
+                        setGiftSearch("");
+                      }}
+                    >
+                      <view.icon size={17} />
+                      {view.label}
+                      {view.count > 0 && <span>{view.count}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div
+                  className="fs-console-content"
+                  role="tabpanel"
+                  aria-label={
+                    botViews.find((view) => view.id === tabComando)?.label
+                  }
+                >
+                  {["pendientes", "historial"].includes(tabComando) && (
+                    <>
+                      <div className="fs-section-heading">
+                        <div>
+                          <h2>
+                            {tabComando === "pendientes"
+                              ? "Cola de entregas"
+                              : "Historial de regalos"}
+                          </h2>
+                          <p>
+                            {tabComando === "pendientes"
+                              ? "Regalos de pedidos pagados que aún no están registrados como entregados."
+                              : "Últimas 30 entregas registradas en la tienda."}
+                          </p>
+                        </div>
+                        <div className="fs-inline-actions">
+                          <label className="fs-search">
+                            <Search size={16} />
+                            <input
+                              aria-label="Buscar regalos"
+                              placeholder="Producto, Epic o pedido…"
+                              value={giftSearch}
+                              onChange={(event) =>
+                                setGiftSearch(event.target.value)
+                              }
+                            />
+                          </label>
+                          <button
+                            className="fs-button"
+                            onClick={
+                              tabComando === "pendientes"
+                                ? cargarPendientes
+                                : cargarHistorialGifts
+                            }
+                          >
+                            <RefreshCw size={15} />
+                            Actualizar
+                          </button>
+                          {tabComando === "pendientes" && (
+                            <button
+                              className="fs-button fs-button-primary"
+                              disabled={scanLoading}
+                              onClick={retryPending}
+                            >
+                              <ScanLine size={16} />
+                              {scanLoading ? "Solicitando…" : "Escanear ahora"}
+                            </button>
+                          )}
                         </div>
                       </div>
-                    )}
-
-                    {/* === HISTORIAL === */}
-                    {tabComando === 'historial' && (
-                      <div>
-                        <div className="flex items-center justify-between mb-5">
-                          <div>
-                            <h4 className="text-sm font-semibold text-white">Últimos regalos enviados</h4>
-                            <p className="text-xs text-gray-400 mt-0.5">{giftHistory.length} registros</p>
+                      {(tabComando === "pendientes"
+                        ? pendientesLoading
+                        : historialLoading) && (
+                        <div className="fs-fetching" role="status">
+                          <LoaderCircle size={15} className="fs-spin" />
+                          Actualizando entregas…
+                        </div>
+                      )}
+                      <div className="fs-gift-list">
+                        {(tabComando === "pendientes"
+                          ? visiblePending
+                          : visibleHistory
+                        ).map((item) => (
+                          <div key={item.id} className="fs-gift-row">
+                            <span
+                              className={`fs-gift-icon ${tabComando === "historial" ? "tone-green" : Number(item.bot_gift_attempts) >= 5 ? "tone-orange" : "tone-yellow"}`}
+                            >
+                              {tabComando === "historial" ? (
+                                <PackageCheck size={21} />
+                              ) : (
+                                <Gift size={21} />
+                              )}
+                            </span>
+                            <div className="fs-gift-info">
+                              <h3>{item.nombre_producto}</h3>
+                              <div>
+                                <span>
+                                  <Users size={13} />
+                                  {item.pedidos?.username_fortnite ||
+                                    "Sin usuario"}
+                                </span>
+                                <button
+                                  className="fs-text-button"
+                                  onClick={() => {
+                                    setTabActivo("pedidos");
+                                    setSelectedOrderId(item.pedidos?.id);
+                                  }}
+                                >
+                                  Pedido #
+                                  {String(item.pedidos?.id || "").slice(0, 8)}
+                                </button>
+                                {item.pavos > 0 && (
+                                  <span>{number(item.pavos)} V-Bucks</span>
+                                )}
+                              </div>
+                              {tabComando === "historial" ? (
+                                <small>
+                                  Entregado{" "}
+                                  {formatDate(item.delivered_at, true)}
+                                </small>
+                              ) : (
+                                item.bot_gift_attempts > 0 && (
+                                  <small className="fs-warning-text">
+                                    {item.bot_gift_attempts} intentos fallidos
+                                    {Number(item.bot_gift_attempts) >= 5
+                                      ? " · Requiere revisión manual"
+                                      : ""}
+                                  </small>
+                                )
+                              )}
+                            </div>
+                            {tabComando === "historial" ? (
+                              <span className="fs-badge tone-green">
+                                <Check size={14} />
+                                Entregado
+                              </span>
+                            ) : (
+                              <div className="fs-inline-actions">
+                                <button
+                                  className="fs-button"
+                                  onClick={() => abrirMarcarFecha(item)}
+                                  disabled={sendingItemId !== null}
+                                >
+                                  <Check size={15} />
+                                  Ya enviado
+                                </button>
+                                <button
+                                  className="fs-button fs-button-primary"
+                                  onClick={() =>
+                                    enviarRegaloDesdePendiente(item)
+                                  }
+                                  disabled={sendingItemId !== null}
+                                >
+                                  <Send size={15} />
+                                  {sendingItemId === String(item.id)
+                                    ? "Enviando…"
+                                    : "Enviar"}
+                                </button>
+                              </div>
+                            )}
                           </div>
+                        ))}
+                      </div>
+                      {(tabComando === "pendientes"
+                        ? visiblePending
+                        : visibleHistory
+                      ).length === 0 &&
+                        !(tabComando === "pendientes"
+                          ? pendientesLoading
+                          : historialLoading) && (
+                          <EmptyState
+                            icon={PackageCheck}
+                            title={
+                              giftSearch
+                                ? "Sin coincidencias"
+                                : tabComando === "pendientes"
+                                  ? "Todas las entregas al día"
+                                  : "Todavía no hay entregas registradas"
+                            }
+                            description={
+                              giftSearch
+                                ? "Prueba con otro producto o usuario."
+                                : tabComando === "pendientes"
+                                  ? "Los próximos pedidos pagados aparecerán aquí."
+                                  : "Las entregas confirmadas aparecerán aquí."
+                            }
+                          />
+                        )}
+                      <div className="fs-panel-footer">
+                        <RefreshCw size={13} />
+                        Actualización de esta vista cada 30 segundos
+                        <span>Escaneo automático cada 5 minutos</span>
+                      </div>
+                    </>
+                  )}
+
+                  {tabComando === "herramientas" && (
+                    <div className="fs-tools-grid">
+                      <section className="fs-tool-section">
+                        <div className="fs-section-heading">
+                          <div>
+                            <h2>Enviar un regalo</h2>
+                            <p>Envío directo a una cuenta Epic.</p>
+                          </div>
+                          <Gift size={21} />
+                        </div>
+                        <label>
+                          Usuario Epic
+                          <input
+                            value={regaloEpicName}
+                            onChange={(event) =>
+                              setRegaloEpicName(event.target.value)
+                            }
+                            placeholder="Nombre del destinatario"
+                          />
+                        </label>
+                        <div className="fs-catalog-picker">
+                          <span>
+                            {regaloSelectedItem
+                              ? "Producto seleccionado"
+                              : "Selecciona un producto de la tienda"}
+                          </span>
+                          {regaloSelectedItem && (
+                            <div className="fs-selected-product">
+                              {regaloSelectedItem.imagen && (
+                                <img src={regaloSelectedItem.imagen} alt="" />
+                              )}
+                              <div>
+                                <strong>{regaloSelectedItem.nombre}</strong>
+                                <small>
+                                  {number(regaloSelectedItem.precio_vbucks)}{" "}
+                                  V-Bucks
+                                </small>
+                              </div>
+                            </div>
+                          )}
                           <button
-                            onClick={cargarHistorialGifts}
-                            disabled={historialLoading}
-                            className="px-3 py-1.5 bg-gray-700 text-white text-xs rounded-lg hover:bg-gray-600 transition disabled:opacity-50"
+                            className="fs-button"
+                            onClick={() => setTabComando("tienda")}
                           >
-                            {historialLoading ? '...' : '↻ Actualizar'}
+                            <ShoppingBag size={15} />
+                            Explorar tienda
                           </button>
                         </div>
-                        {historialLoading ? (
-                          <div className="flex items-center gap-2 text-gray-400 py-8 justify-center">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500" />
-                            Cargando historial...
+                        <button
+                          className="fs-button fs-button-primary fs-full-width"
+                          disabled={
+                            regaloLoading ||
+                            !regaloSelectedItem ||
+                            !regaloEpicName.trim()
+                          }
+                          onClick={enviarRegaloManual}
+                        >
+                          <Send size={16} />
+                          {regaloLoading ? "Enviando regalo…" : "Enviar regalo"}
+                        </button>
+                      </section>
+                      <section className="fs-tool-section">
+                        <div className="fs-section-heading">
+                          <div>
+                            <h2>Comprobar amistad</h2>
+                            <p>
+                              Verifica si el destinatario cumple las 48 horas.
+                            </p>
                           </div>
-                        ) : giftHistory.length === 0 ? (
-                          <div className="text-center py-12 text-gray-500">
-                            <p className="text-3xl mb-2">📦</p>
-                            <p>No hay regalos entregados aún.</p>
-                          </div>
-                        ) : (
-                          <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                            {giftHistory.map((item) => (
-                              <div key={item.id} className="flex items-center justify-between bg-gray-700/40 hover:bg-gray-700/60 rounded-xl px-4 py-3 border border-gray-600/20 transition">
-                                <div className="min-w-0">
-                                  <p className="text-white text-sm font-medium truncate">{item.nombre_producto}</p>
-                                  <p className="text-xs text-gray-400 mt-0.5">
-                                    🎮 <span className="text-gray-300">{item.pedidos?.username_fortnite || '—'}</span>
-                                    <span className="text-gray-600 mx-1">·</span>
-                                    Pedido <span className="text-gray-300">#{item.pedidos?.id}</span>
-                                  </p>
-                                  <p className="text-xs mt-0.5">
-                                    {item.delivered_at ? (
-                                      <span className="text-green-500/80">
-                                        Entregado: {new Date(item.delivered_at).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                                      </span>
-                                    ) : item.pedidos?.created_at ? (
-                                      <span className="text-gray-500">
-                                        Pedido: {new Date(item.pedidos.created_at).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                                      </span>
-                                    ) : null}
-                                  </p>
-                                </div>
-                                <span className="text-xs px-2.5 py-1 rounded-full bg-green-900/40 text-green-400 border border-green-700/30 whitespace-nowrap ml-3">
-                                  ✓ Entregado
+                          <Users size={21} />
+                        </div>
+                        <label>
+                          Usuario Epic
+                          <input
+                            value={friendInput}
+                            onChange={(event) => {
+                              setFriendInput(event.target.value);
+                              setFriendResult(null);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") verificarAmigo();
+                            }}
+                            placeholder="Buscar usuario de Fortnite"
+                          />
+                        </label>
+                        <div className="fs-inline-actions">
+                          <button
+                            className="fs-button fs-button-primary"
+                            onClick={verificarAmigo}
+                            disabled={friendLoading}
+                          >
+                            {friendLoading ? "Consultando…" : "Comprobar"}
+                          </button>
+                          <button
+                            className="fs-button"
+                            onClick={agregarAmigo}
+                            disabled={friendLoading}
+                          >
+                            Agregar amigo
+                          </button>
+                        </div>
+                        {friendResult?.error && (
+                          <p className="fs-inline-error">
+                            {friendResult.error}
+                          </p>
+                        )}
+                        {friendResult && !friendResult.error && (
+                          <div className="fs-friend-results">
+                            {(friendResult.bots || []).map((bot) => (
+                              <div key={bot.bot_account_id}>
+                                <span>{bot.bot_display_name}</span>
+                                <span
+                                  className={`fs-badge ${bot.es_amigo && bot.tiempo_amistad_horas >= 48 ? "tone-green" : "tone-orange"}`}
+                                >
+                                  {!bot.es_amigo
+                                    ? "Sin amistad"
+                                    : bot.tiempo_amistad_horas >= 48
+                                      ? "Puede recibir regalos"
+                                      : `${Math.max(0, Math.ceil(48 - Number(bot.tiempo_amistad_horas || 0)))} h restantes`}
                                 </span>
                               </div>
                             ))}
                           </div>
                         )}
-                      </div>
-                    )}
-
-                    {/* === PENDIENTES === */}
-                    {tabComando === 'pendientes' && (
-                      <div>
-                        <div className="flex items-center justify-between mb-5">
+                      </section>
+                      <section className="fs-tool-section fs-account-settings">
+                        <div className="fs-section-heading">
                           <div>
-                            <h4 className="text-sm font-semibold text-white">Regalos pendientes por enviar</h4>
-                            <p className="text-xs text-gray-400 mt-0.5">Pedidos pagados con items sin entregar</p>
+                            <h2>Ajustes de la cuenta</h2>
+                            <p>
+                              {selectedBot?.display_name ||
+                                "Selecciona una cuenta arriba"}
+                            </p>
                           </div>
-                          <button
-                            onClick={cargarPendientes}
-                            disabled={pendientesLoading}
-                            className="px-3 py-1.5 bg-gray-700 text-white text-xs rounded-lg hover:bg-gray-600 transition disabled:opacity-50"
-                          >
-                            {pendientesLoading ? '...' : '↻ Actualizar'}
-                          </button>
+                          <Settings2 size={21} />
                         </div>
-                        {pendientesLoading ? (
-                          <div className="flex items-center gap-2 text-gray-400 py-8 justify-center">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-yellow-500" />
-                            Cargando pendientes...
-                          </div>
-                        ) : pendingGifts.length === 0 ? (
-                          <div className="text-center py-12">
-                            <p className="text-3xl mb-2">✅</p>
-                            <p className="text-green-400 font-medium">¡Todo al día!</p>
-                            <p className="text-gray-500 text-sm mt-1">No hay pedidos pendientes de entregar.</p>
-                          </div>
-                        ) : (
-                          <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                            {pendingGifts.map((item) => (
-                              <div key={item.id} className="flex items-center justify-between bg-yellow-900/10 hover:bg-yellow-900/20 rounded-xl px-4 py-3 border border-yellow-700/20 transition gap-3">
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-white text-sm font-medium truncate">{item.nombre_producto}</p>
-                                  <p className="text-xs text-gray-400 mt-0.5">
-                                    🎮 <span className="text-gray-300">{item.pedidos?.username_fortnite || '—'}</span>
-                                    <span className="text-gray-600 mx-1">·</span>
-                                    Pedido <span className="text-gray-300">#{item.pedidos?.id?.slice(0, 8)}…</span>
-                                    {item.pavos > 0 && <span className="text-yellow-500 ml-1">· {item.pavos.toLocaleString()} V-Bucks</span>}
-                                  </p>
-                                  {item.bot_gift_attempts > 0 && (
-                                    <p className="text-xs text-orange-400 mt-0.5">
-                                      ⚠ {item.bot_gift_attempts} intento{item.bot_gift_attempts !== 1 ? 's' : ''} fallido{item.bot_gift_attempts !== 1 ? 's' : ''}
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="flex gap-1.5 shrink-0">
+                        {selectedBot && (
+                          <>
+                            <div className="fs-settings-fields">
+                              <label>
+                                Saldo registrado en V-Bucks
+                                <div className="fs-input-action">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={pavosInput[selectedBotId] ?? ""}
+                                    onChange={(event) =>
+                                      setPavosInput((previous) => ({
+                                        ...previous,
+                                        [selectedBotId]: event.target.value,
+                                      }))
+                                    }
+                                    placeholder={String(selectedBot.pavos || 0)}
+                                  />
                                   <button
-                                    onClick={() => enviarRegaloDesdePendiente(item)}
-                                    disabled={sendingItemId !== null}
-                                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition whitespace-nowrap disabled:opacity-50"
+                                    className="fs-button"
+                                    onClick={() =>
+                                      setPavos(
+                                        selectedBotId,
+                                        selectedBot.display_name,
+                                      )
+                                    }
                                   >
-                                    {sendingItemId === String(item.id) ? 'Enviando…' : 'Enviar'}
-                                  </button>
-                                  <button
-                                    onClick={() => abrirMarcarFecha(item)}
-                                    disabled={sendingItemId !== null}
-                                    title="Marcar como ya entregado (no envía el regalo)"
-                                    className="px-3 py-1.5 bg-green-700/60 hover:bg-green-700 text-green-300 text-xs font-semibold rounded-lg border border-green-600/40 transition whitespace-nowrap"
-                                  >
-                                    ✓ Ya enviado
+                                    Guardar saldo
                                   </button>
                                 </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Panel marcar fecha */}
-                        {marcarFechaItem && (
-                          <div className="mt-4 p-4 bg-green-900/20 border border-green-600/40 rounded-xl">
-                            <p className="text-sm text-green-300 font-semibold mb-1">
-                              ✓ Marcar como entregado
-                            </p>
-                            <p className="text-xs text-gray-400 mb-3">
-                              <span className="text-white">{marcarFechaItem.nombre_producto}</span> → {marcarFechaItem.pedidos?.username_fortnite}
-                            </p>
-                            <div className="flex items-center gap-3 flex-wrap">
-                              <div>
-                                <label className="text-xs text-gray-400 block mb-1">Fecha y hora de entrega</label>
-                                <input
-                                  type="datetime-local"
-                                  value={marcarFechaValue}
-                                  onChange={e => setMarcarFechaValue(e.target.value)}
-                                  className="bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-1.5"
-                                />
-                              </div>
-                              <div className="flex gap-2 mt-4">
-                                <button
-                                  onClick={confirmarMarcarEntregado}
-                                  className="px-4 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-lg transition"
-                                >
-                                  Confirmar
-                                </button>
-                                <button
-                                  onClick={() => setMarcarFechaItem(null)}
-                                  className="px-4 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 text-sm rounded-lg transition"
-                                >
-                                  Cancelar
-                                </button>
-                              </div>
+                              </label>
+                              <label>
+                                Cupos usados en las últimas 24 horas
+                                <div className="fs-input-action">
+                                  <select
+                                    value={slotsInput[selectedBotId] ?? ""}
+                                    onChange={(event) =>
+                                      setSlotsInput((previous) => ({
+                                        ...previous,
+                                        [selectedBotId]: event.target.value,
+                                      }))
+                                    }
+                                  >
+                                    <option value="">
+                                      Selecciona una cantidad
+                                    </option>
+                                    {Array.from({ length: 6 }, (_, index) => (
+                                      <option value={index} key={index}>
+                                        {index} usados
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    className="fs-button"
+                                    onClick={() =>
+                                      ajustarSlots(
+                                        selectedBotId,
+                                        selectedBot.display_name,
+                                      )
+                                    }
+                                  >
+                                    Ajustar cupos
+                                  </button>
+                                </div>
+                              </label>
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* === TIENDA === */}
-                    {tabComando === 'tienda' && (
-                      <div>
-                        <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-                          <h4 className="text-sm font-semibold text-gray-200">
-                            Tienda actual — <span className="text-white">{tiendaItems.length} items</span>
-                          </h4>
-                          <button onClick={cargarTienda} disabled={tiendaLoading} className="px-3 py-1.5 bg-gray-700 text-white text-sm rounded-lg hover:bg-gray-600 transition disabled:opacity-50">
-                            {tiendaLoading ? 'Cargando...' : '↻ Actualizar'}
-                          </button>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="Buscar item..."
-                          value={tiendaBusqueda}
-                          onChange={(e) => setTiendaBusqueda(e.target.value)}
-                          className="w-full px-4 py-2.5 bg-gray-700/80 border border-gray-600/50 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:outline-none mb-4 text-sm"
-                        />
-                        {tiendaLoading ? (
-                          <div className="flex items-center gap-2 text-gray-400">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500" /> Cargando tienda...
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 max-h-[500px] overflow-y-auto pr-1">
-                            {tiendaFiltrada.map((item) => (
-                              <div key={item.offer_id} className="bg-gray-700/60 rounded-xl border border-gray-600/40 flex flex-col justify-between overflow-hidden hover:border-gray-500 transition">
-                                {item.imagen && (
-                                  <img src={item.imagen} alt={item.nombre} className="w-full h-28 object-cover" />
+                            {selectedBot.is_pagado && (
+                              <button
+                                className="fs-button"
+                                onClick={() =>
+                                  reactivarBot(
+                                    selectedBotId,
+                                    selectedBot.display_name,
+                                  )
+                                }
+                              >
+                                Reactivar envíos de esta cuenta
+                              </button>
+                            )}
+                            {selectedBot.gift_timestamps?.length > 0 && (
+                              <div className="fs-slot-timeline">
+                                <h3>Próximas liberaciones de cupos</h3>
+                                {selectedBot.gift_timestamps.map(
+                                  (timestamp, index) => (
+                                    <div key={`${timestamp}-${index}`}>
+                                      <span>
+                                        Cupo {index + 1}
+                                        <small>
+                                          Usado {formatDate(timestamp, true)}
+                                        </small>
+                                      </span>
+                                      <strong>
+                                        {formatDate(
+                                          new Date(
+                                            new Date(timestamp).getTime() +
+                                              86400000,
+                                          ),
+                                          true,
+                                        )}
+                                      </strong>
+                                    </div>
+                                  ),
                                 )}
-                                <div className="p-2.5 flex flex-col flex-1 justify-between">
-                                  <div>
-                                    <p className="text-white text-xs font-medium leading-tight mb-1">{item.nombre}</p>
-                                    <p className="text-yellow-400 text-xs font-bold">{item.precio_vbucks.toLocaleString()} V-Bucks</p>
-                                    {item.seccion && <p className="text-gray-500 text-xs mt-0.5 truncate">{item.seccion}</p>}
-                                  </div>
-                                  <button
-                                    onClick={() => { setTabComando('herramientas'); setRegaloSelectedItem(item); setTiendaBusqueda(''); }}
-                                    className="mt-2 w-full px-2 py-1.5 bg-purple-700/50 text-white text-xs rounded-lg hover:bg-purple-600 transition"
-                                  >
-                                    Regalar
-                                  </button>
-                                </div>
                               </div>
-                            ))}
-                          </div>
+                            )}
+                          </>
                         )}
-                      </div>
-                    )}
+                      </section>
+                    </div>
+                  )}
 
-                    {/* === AMIGOS === */}
-                    {tabComando === 'amigos' && (
-                      <div>
-                        <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-                          <h4 className="text-sm font-semibold text-gray-200">
-                            Amigos de <span className="text-white">{selectedBot?.display_name}</span>
-                            {friendsList.length > 0 && <span className="text-gray-400 ml-1">— {friendsList.length} amigos</span>}
-                          </h4>
-                          <button onClick={() => cargarAmigos(selectedBotId)} disabled={friendsLoading} className="px-3 py-1.5 bg-gray-700 text-white text-sm rounded-lg hover:bg-gray-600 transition disabled:opacity-50">
-                            {friendsLoading ? 'Cargando...' : '↻ Actualizar'}
+                  {tabComando === "tienda" && (
+                    <>
+                      <div className="fs-section-heading">
+                        <div>
+                          <h2>Tienda de Fortnite</h2>
+                          <p>
+                            {catalog.length} productos en el catálogo consultado
+                          </p>
+                        </div>
+                        <div className="fs-inline-actions">
+                          <label className="fs-search">
+                            <Search size={16} />
+                            <input
+                              aria-label="Buscar producto"
+                              value={tiendaBusqueda}
+                              onChange={(event) =>
+                                setTiendaBusqueda(event.target.value)
+                              }
+                              placeholder="Buscar un producto…"
+                            />
+                          </label>
+                          <button
+                            className="fs-button"
+                            onClick={cargarTienda}
+                            disabled={tiendaLoading}
+                          >
+                            <RefreshCw size={15} />
+                            Actualizar
                           </button>
                         </div>
-                        {friendsLoading ? (
-                          <div className="flex items-center gap-2 text-gray-400 py-8 justify-center">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500" /> Cargando amigos...
-                          </div>
-                        ) : friendsList.length === 0 ? (
-                          <p className="text-gray-500 text-sm text-center py-8">No hay amigos cargados.</p>
-                        ) : (
-                          <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                            {friendsList.map((f) => (
-                              <div key={f.id} className="flex items-center justify-between bg-gray-700/40 hover:bg-gray-700/60 rounded-xl px-4 py-2.5 border border-gray-600/20 transition">
-                                <div>
-                                  <p className="text-white text-sm font-medium">{f.display_name}</p>
-                                  <p className="text-xs text-gray-400 mt-0.5">
-                                    {f.hours !== null
-                                      ? `${f.hours >= 24 ? Math.floor(f.hours / 24) + 'd ' : ''}${Math.floor(f.hours % 24)}h de amistad`
-                                      : 'Tiempo desconocido'}
-                                  </p>
+                      </div>
+                      {tiendaLoading ? (
+                        <EmptyState
+                          icon={LoaderCircle}
+                          title="Consultando el catálogo…"
+                        />
+                      ) : catalog.length === 0 ? (
+                        <EmptyState
+                          icon={ShoppingBag}
+                          title="Sin productos para mostrar"
+                          description="Actualiza el catálogo o cambia la búsqueda."
+                        />
+                      ) : (
+                        <div className="fs-catalog-grid">
+                          {catalog.map((item) => (
+                            <button
+                              className={`fs-catalog-card ${regaloSelectedItem?.offer_id === item.offer_id ? "is-selected" : ""}`}
+                              key={item.offer_id}
+                              onClick={() => {
+                                setRegaloSelectedItem(item);
+                                setTabComando("herramientas");
+                              }}
+                            >
+                              {item.imagen ? (
+                                <img src={item.imagen} alt="" loading="lazy" />
+                              ) : (
+                                <div className="fs-product-placeholder">
+                                  <Gift size={35} />
                                 </div>
-                                <div className="flex items-center gap-3">
-                                  <span className={`text-xs px-2.5 py-1 rounded-full border
-                                    ${f.can_gift
-                                      ? 'bg-green-900/40 text-green-400 border-green-700/30'
-                                      : 'bg-yellow-900/40 text-yellow-400 border-yellow-700/30'}`}
-                                  >
-                                    {f.can_gift ? 'Puede regalar' : `Faltan ${Math.ceil(48 - (f.hours || 0))}h`}
-                                  </span>
-                                  <button
-                                    onClick={() => eliminarAmigo(selectedBotId, f.display_name)}
-                                    className="text-red-400 hover:text-red-300 text-xs transition"
-                                    title="Eliminar amigo"
-                                  >
-                                    Eliminar
-                                  </button>
-                                </div>
+                              )}
+                              <div>
+                                <small>{item.seccion || "Fortnite"}</small>
+                                <h3>{item.nombre}</h3>
+                                <span>
+                                  {number(item.precio_vbucks)} V-Bucks
+                                </span>
+                                <p>Seleccionar para regalar</p>
                               </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
 
-                  </div>
+                  {tabComando === "amigos" && (
+                    <>
+                      <div className="fs-section-heading">
+                        <div>
+                          <h2>
+                            Amigos de {selectedBot?.display_name || "la cuenta"}
+                          </h2>
+                          <p>
+                            {friendsList.length} cuentas en la lista consultada
+                          </p>
+                        </div>
+                        <div className="fs-inline-actions">
+                          <label className="fs-search">
+                            <Search size={16} />
+                            <input
+                              value={friendSearch}
+                              onChange={(event) =>
+                                setFriendSearch(event.target.value)
+                              }
+                              placeholder="Buscar amigo…"
+                              aria-label="Buscar amigo"
+                            />
+                          </label>
+                          <button
+                            className="fs-button"
+                            onClick={() => cargarAmigos(selectedBotId)}
+                            disabled={friendsLoading || !selectedBotId}
+                          >
+                            <RefreshCw size={15} />
+                            Actualizar
+                          </button>
+                        </div>
+                      </div>
+                      {friendsLoading ? (
+                        <EmptyState
+                          icon={LoaderCircle}
+                          title="Consultando amistades…"
+                        />
+                      ) : !visibleFriends.length ? (
+                        <EmptyState
+                          icon={Users}
+                          title="Sin amigos para mostrar"
+                          description="Selecciona una cuenta y actualiza su lista de amigos."
+                        />
+                      ) : (
+                        <div className="fs-friends-grid">
+                          {visibleFriends.map((friend) => (
+                            <div className="fs-friend-card" key={friend.id}>
+                              <span className="fs-customer-avatar">
+                                {String(friend.display_name || "?")
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </span>
+                              <div>
+                                <h3>{friend.display_name || friend.id}</h3>
+                                <span
+                                  className={`fs-badge ${friend.can_gift ? "tone-green" : "tone-muted"}`}
+                                >
+                                  {friend.can_gift
+                                    ? "Puede recibir regalos"
+                                    : friend.hours != null
+                                      ? `${Number(friend.hours).toFixed(0)} h de amistad`
+                                      : "Antigüedad sin confirmar"}
+                                </span>
+                              </div>
+                              <button
+                                className="fs-icon-button fs-danger-text"
+                                aria-label={`Eliminar amigo ${friend.display_name}`}
+                                onClick={() =>
+                                  eliminarAmigo(
+                                    selectedBotId,
+                                    friend.display_name,
+                                  )
+                                }
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {/* ===== PEDIDOS TAB ===== */}
-        {tabActivo === 'pedidos' && <>
-
-        {/* Resumen */}
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
-          <div className="bg-gray-800 rounded-lg shadow p-6 border border-gray-700">
-            <h3 className="text-lg font-semibold text-gray-300">Total Pedidos</h3>
-            <p className="text-3xl font-bold text-blue-400">{resumen.total}</p>
-          </div>
-          <div className="bg-gray-800 rounded-lg shadow p-6 border border-gray-700">
-            <h3 className="text-lg font-semibold text-gray-300">Pagados</h3>
-            <p className="text-3xl font-bold text-green-400">{resumen.pagados}</p>
-          </div>
-          <div className="bg-gray-800 rounded-lg shadow p-6 border border-gray-700">
-            <h3 className="text-lg font-semibold text-gray-300">Pendientes</h3>
-            <p className="text-3xl font-bold text-yellow-400">{resumen.pendientes}</p>
-          </div>
-          <div className="bg-gray-800 rounded-lg shadow p-6 border border-gray-700">
-            <h3 className="text-lg font-semibold text-gray-300">Entregados</h3>
-            <p className="text-3xl font-bold text-purple-400">{resumen.entregados}</p>
-          </div>
-          <div className="bg-gray-800 rounded-lg shadow p-6 border border-gray-700">
-            <h3 className="text-lg font-semibold text-gray-300">Ingresos</h3>
-            <p className="text-2xl font-bold text-green-400">{CLP.format(resumen.ingresoTotal)}</p>
-            
-            
-            
-            {ingresosTotales.fecha_ultima_actualizacion && (
-              <p className="text-xs text-gray-500 mt-1">
-                Actualizado: {new Date(ingresosTotales.fecha_ultima_actualizacion).toLocaleString('es-CL')}
-              </p>
-            )}
-          </div>
-          
-          {/* ✅ Card de Pavos Gastados */}
-          <div className="bg-gray-800 rounded-lg shadow p-6 border border-gray-700">
-            <h3 className="text-lg font-semibold text-gray-300">Pavos Gastados</h3>
-            <p className="text-2xl font-bold text-yellow-400">{resumen.pavosEnviados.toLocaleString()} </p>
-            
-            
-            
-            {pavosGastados.fecha_ultima_actualizacion && (
-              <p className="text-xs text-gray-500 mt-1">
-                Actualizado: {new Date(pavosGastados.fecha_ultima_actualizacion).toLocaleString('es-CL')}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Filtros */}
-        <div className="bg-gray-800 rounded-lg shadow p-6 mb-6 border border-gray-700">
-          <h3 className="text-lg font-semibold text-white mb-4">Filtros</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Cliente</label>
-              <input
-                type="text"
-                value={filtros.cliente}
-                onChange={(e) => setFiltros(prev => ({ ...prev, cliente: e.target.value }))}
-                placeholder="Buscar por email o usuario de Fortnite..."
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Productos</label>
-              <input
-                type="text"
-                value={filtros.productos}
-                onChange={(e) => setFiltros(prev => ({ ...prev, productos: e.target.value }))}
-                placeholder="Buscar productos..."
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Estado</label>
-              <select
-                value={filtros.estado}
-                onChange={(e) => setFiltros(prev => ({ ...prev, estado: e.target.value }))}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="todos">Todos</option>
-                <option value="pendiente de pago">Pendiente de pago</option>
-                <option value="pagado">Pagado</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Entregado</label>
-              <select
-                value={filtros.entregado}
-                onChange={(e) => setFiltros(prev => ({ ...prev, entregado: e.target.value }))}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="todos">Todos</option>
-                <option value="si">Entregados</option>
-                <option value="no">Sin entregar</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Desde</label>
-              <input
-                type="date"
-                value={filtros.fechaDesde}
-                onChange={(e) => setFiltros(prev => ({ ...prev, fechaDesde: e.target.value }))}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Hasta</label>
-              <input
-                type="date"
-                value={filtros.fechaHasta}
-                onChange={(e) => setFiltros(prev => ({ ...prev, fechaHasta: e.target.value }))}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <button
-              onClick={cargarPedidos}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-            >
-              🔄 Actualizar
-            </button>
-            <button
-              onClick={() => {
-                setFiltros({
-                  cliente: '',
-                  productos: '',
-                  estado: 'todos',
-                  entregado: 'todos',
-                  fechaDesde: '',
-                  fechaHasta: ''
-                });
-                setPaginaActual(1);
-              }}
-              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition"
-            >
-              🧹 Limpiar filtros
-            </button>
-            
-            
-            
-            {/* ✅ Botón para eliminar seleccionados */}
-            {pedidosSeleccionados.size > 0 && (
-              <button
-                onClick={eliminarPedidosSeleccionados}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
-              >
-                🗑️ Eliminar seleccionados ({pedidosSeleccionados.size})
-              </button>
-            )}
-            
-            {/* ✅ Botón para recalcular pavos gastados */}
-            <button
-              onClick={recalcularPavosGastados}
-              className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition"
-              title="Recalcular pavos gastados totales"
-            >
-              Recalcular Pavos Gastados
-            </button>
-
-            {/* ✅ Botón para recalcular ingresos */}
-            <button
-              onClick={recalcularIngresosTotales}
-              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
-              title="Recalcular ingresos totales"
-            >
-              💰 Recalcular Ingresos
-            </button>
-
-        
-          </div>
-        </div>
-
-        {/* Información de paginación */}
-        <div className="mb-4 text-gray-400">
-          Mostrando {indiceInicio + 1}-{Math.min(indiceFin, pedidosFiltrados.length)} de {pedidosFiltrados.length} pedidos
-        </div>
-
-        {/* Tabla de pedidos */}
-        <div className="bg-gray-800 rounded-lg shadow overflow-hidden border border-gray-700">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-700">
-              <thead className="bg-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">
-                    <input
-                      type="checkbox"
-                      checked={seleccionarTodos}
-                      onChange={manejarSeleccionarTodos}
-                      className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
-                    />
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">
-                    Pedido
-                  </th>
-                  <th 
-                    className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-600"
-                    onClick={() => manejarOrdenamiento('cliente')}
-                  >
-                    Cliente <IconoOrden campo="cliente" />
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">
-                    Teléfono
-                  </th>
-                  <th 
-                    className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-600"
-                    onClick={() => manejarOrdenamiento('productos')}
-                  >
-                    Productos <IconoOrden campo="productos" />
-                  </th>
-                  <th 
-                    className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-600"
-                    onClick={() => manejarOrdenamiento('pavos')}
-                  >
-                    Pavos <IconoOrden campo="pavos" />
-                  </th>
-                  <th 
-                    className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-600"
-                    onClick={() => manejarOrdenamiento('total')}
-                  >
-                    Total <IconoOrden campo="total" />
-                  </th>
-                  <th 
-                    className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-600"
-                    onClick={() => manejarOrdenamiento('estado')}
-                  >
-                    Estado <IconoOrden campo="estado" />
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">
-                    Entregado
-                  </th>
-                  <th 
-                    className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-600"
-                    onClick={() => manejarOrdenamiento('created_at')}
-                  >
-                    Fecha <IconoOrden campo="created_at" />
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-gray-800 divide-y divide-gray-700">
-                {pedidosPaginados.map((pedido) => (
-                  <tr key={pedido.id} className="hover:bg-gray-700">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={pedidosSeleccionados.has(pedido.id)}
-                        onChange={() => manejarSeleccionPedido(pedido.id)}
-                        className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
-                      />
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-white">#{pedido.id}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-white">{pedido.correo}</div>
-                      <div className="text-sm text-gray-400">🎮 {pedido.username_fortnite}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-white">{pedido.telefono || '-'}</div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="max-w-xs">
-                        {pedido.pedido_items.map((item, idx) => (
-                          <div key={idx} className="text-sm text-white mb-1">
-                            • {item.nombre_producto} x{item.cantidad}
-                          </div>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-purple-400">
-                        {calcularPavos(pedido.pedido_items).toLocaleString()}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-green-400">
-                        {CLP.format(calcularTotal(pedido.pedido_items))}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <select
-                        value={pedido.estado}
-                        onChange={(e) => cambiarEstadoPedido(pedido.id, e.target.value)}
-                        className="text-xs px-2 py-1 bg-gray-700 border border-gray-600 rounded text-white focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="Pendiente de pago">Pendiente de pago</option>
-                        <option value="Pagado">Pagado</option>
-                      </select>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <select
-                        value={pedido.entregado ? 'si' : 'no'}
-                        onChange={(e) => cambiarEntregado(pedido.id, e.target.value)}
-                        className="text-xs px-2 py-1 bg-gray-700 border border-gray-600 rounded text-white focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="no">No</option>
-                        <option value="si">Sí</option>
-                      </select>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">
-                      {new Date(pedido.created_at).toLocaleDateString('es-CL')}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <button
-                        onClick={() => eliminarPedido(pedido.id)}
-                        className="text-red-400 hover:text-red-300 transition"
-                        title="Eliminar pedido"
-                      >
-                        🗑️
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {pedidosPaginados.length === 0 && (
-            <div className="text-center py-12">
-              <p className="text-gray-500">No hay pedidos que mostrar</p>
-            </div>
+              </section>
+            </>
           )}
-        </div>
-
-        {/* Paginación */}
-        {totalPaginas > 1 && (
-          <div className="mt-6 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPaginaActual(prev => Math.max(prev - 1, 1))}
-                disabled={paginaActual === 1}
-                className="px-3 py-2 bg-gray-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-600 transition"
-              >
-                ← Anterior
-              </button>
-              <span className="text-gray-400">
-                Página {paginaActual} de {totalPaginas}
-              </span>
-              <button
-                onClick={() => setPaginaActual(prev => Math.min(prev + 1, totalPaginas))}
-                disabled={paginaActual === totalPaginas}
-                className="px-3 py-2 bg-gray-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-600 transition"
-              >
-                Siguiente →
-              </button>
-            </div>
-            <div className="text-gray-400 text-sm">
-              {pedidosPorPagina} pedidos por página
-            </div>
-          </div>
-        )}
-
-        </>}
+          <footer className="fs-admin-footer">
+            <span>
+              <Zap size={13} />
+              Flashstore · Administración
+            </span>
+            <span>Horarios de Chile · Importes en CLP</span>
+          </footer>
+        </main>
       </div>
+
+      {selectedOrder && (
+        <AdminDialog
+          title={`Pedido #${selectedOrder.id.slice(0, 8).toUpperCase()}`}
+          onClose={() => setSelectedOrderId(null)}
+          wide
+        >
+          <div className="fs-detail-meta">
+            <StatusBadge state={selectedOrder.estado} />
+            <span>{formatDate(selectedOrder.created_at, true)}</span>
+          </div>
+          <section className="fs-detail-section">
+            <h3>Cliente</h3>
+            <div className="fs-detail-grid">
+              <div>
+                <small>Correo</small>
+                <strong>{selectedOrder.correo || "—"}</strong>
+              </div>
+              <div>
+                <small>Usuario Epic</small>
+                <strong>{selectedOrder.username_fortnite || "—"}</strong>
+              </div>
+              <div>
+                <small>Teléfono</small>
+                <strong>{selectedOrder.telefono || "—"}</strong>
+              </div>
+              <div>
+                <small>ID completo</small>
+                <code>{selectedOrder.id}</code>
+              </div>
+            </div>
+          </section>
+          <section className="fs-detail-section">
+            <h3>Productos del pedido</h3>
+            {(selectedOrder.pedido_items || []).map((item) => (
+              <div className="fs-detail-product" key={item.id}>
+                {item.imagen_url && <img src={item.imagen_url} alt="" />}
+                <div>
+                  <strong>{item.nombre_producto}</strong>
+                  <small>
+                    {item.cantidad || 1} unidad(es) · {number(item.pavos)}{" "}
+                    V-Bucks
+                  </small>
+                  {item.entregado && (
+                    <small className="fs-success-text">
+                      Entregado {formatDate(item.delivered_at, true)}
+                    </small>
+                  )}
+                </div>
+                <strong>
+                  {CLP.format(
+                    Number(item.precio_unitario || 0) *
+                      Number(item.cantidad || 1),
+                  )}
+                </strong>
+              </div>
+            ))}
+            <div className="fs-detail-total">
+              <span>Total del pedido</span>
+              <strong>
+                {CLP.format(calcularTotal(selectedOrder.pedido_items || []))}
+              </strong>
+            </div>
+          </section>
+          <section className="fs-detail-section">
+            <h3>Gestionar pedido</h3>
+            <div className="fs-detail-grid">
+              <label>
+                Estado del pago
+                <select
+                  value={selectedOrder.estado || "Pendiente de pago"}
+                  onChange={(event) =>
+                    cambiarEstadoPedido(selectedOrder.id, event.target.value)
+                  }
+                >
+                  {[
+                    "Pendiente de pago",
+                    "Pendiente",
+                    "No Pagado",
+                    "Pagado",
+                    "Rechazado",
+                    "Anulado",
+                  ].map((state) => (
+                    <option key={state}>{state}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Entrega del pedido
+                <select
+                  value={selectedOrder.entregado ? "si" : "no"}
+                  onChange={(event) =>
+                    cambiarEntregado(selectedOrder.id, event.target.value)
+                  }
+                >
+                  <option value="no">Sin completar</option>
+                  <option value="si">Completada</option>
+                </select>
+              </label>
+            </div>
+            <button
+              className="fs-button fs-full-width"
+              onClick={() => {
+                setTabActivo("bot");
+                setTabComando("pendientes");
+                setGiftSearch(selectedOrder.id);
+                setSelectedOrderId(null);
+              }}
+            >
+              <Gift size={16} />
+              Ver regalos de este pedido
+            </button>
+          </section>
+          <button
+            className="fs-button fs-button-danger"
+            onClick={async () => {
+              await eliminarPedido(selectedOrder.id);
+            }}
+          >
+            <Trash2 size={15} />
+            Eliminar pedido
+          </button>
+        </AdminDialog>
+      )}
+
+      {marcarFechaItem && (
+        <AdminDialog
+          title="Registrar una entrega anterior"
+          onClose={() => setMarcarFechaItem(null)}
+        >
+          <div className="fs-mark-summary">
+            <PackageCheck size={32} />
+            <h3>{marcarFechaItem.nombre_producto}</h3>
+            <p>{marcarFechaItem.pedidos?.username_fortnite}</p>
+          </div>
+          <p className="fs-dialog-copy">
+            Confirma la fecha en que el cliente recibió el regalo. Esta acción
+            registra la entrega del ítem.
+          </p>
+          <label>
+            Fecha y hora de entrega
+            <input
+              type="datetime-local"
+              value={marcarFechaValue}
+              onChange={(event) => setMarcarFechaValue(event.target.value)}
+            />
+          </label>
+          <button
+            className="fs-button fs-button-primary fs-full-width"
+            onClick={confirmarMarcarEntregado}
+          >
+            <Check size={16} />
+            Confirmar entrega
+          </button>
+        </AdminDialog>
+      )}
+      {settingsOpen && (
+        <AdminDialog
+          title="Ajustes de métricas"
+          onClose={() => setSettingsOpen(false)}
+        >
+          <p className="fs-dialog-copy">
+            Recalcula los acumulados de la tienda o ajusta los importes
+            iniciales.
+          </p>
+          <div className="fs-settings-list">
+            <button className="fs-button" onClick={recalcularIngresosTotales}>
+              <Wallet size={16} />
+              Recalcular ingresos
+            </button>
+            <button className="fs-button" onClick={recalcularPavosGastados}>
+              <Gift size={16} />
+              Recalcular V-Bucks enviados
+            </button>
+            <button className="fs-button" onClick={cambiarIngresosBaseInicial}>
+              Cambiar base inicial de ingresos
+            </button>
+            <button className="fs-button" onClick={cambiarPavosBaseInicial}>
+              Cambiar base inicial de V-Bucks
+            </button>
+            <button className="fs-button" onClick={actualizarPavosExistentes}>
+              Actualizar V-Bucks de pedidos existentes
+            </button>
+          </div>
+        </AdminDialog>
+      )}
     </div>
   );
 };
+
+function Metric({ icon: Icon, label, value, detail, tone = "muted" }) {
+  return (
+    <section className="fs-metric">
+      <div>
+        <span>{label}</span>
+        <span className={`fs-metric-icon tone-${tone}`}>
+          <Icon size={19} />
+        </span>
+      </div>
+      <strong>{value}</strong>
+      <p>{detail}</p>
+    </section>
+  );
+}
+function EmptyState({ icon: Icon, title, description, action }) {
+  return (
+    <div className="fs-empty">
+      <span>
+        <Icon size={27} />
+      </span>
+      <h3>{title}</h3>
+      {description && <p>{description}</p>}
+      {action}
+    </div>
+  );
+}
+function StatusBadge({ state }) {
+  const paid = state === "Pagado";
+  return (
+    <span
+      className={`fs-badge ${paid ? "tone-green" : isAwaitingPayment(state) ? "tone-orange" : "tone-muted"}`}
+    >
+      {paid ? <CheckCircle2 size={13} /> : <Clock3 size={13} />}
+      {isAwaitingPayment(state) ? "Sin pagar" : state || "Sin estado"}
+    </span>
+  );
+}
+function AdminDialog({ title, onClose, children, wide = false }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    dialog.current.showModal();
+    return () => {
+      previous?.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={`fs-admin fs-dialog ${wide ? "fs-dialog-wide" : ""}`}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="fs-dialog-inner">
+        <header>
+          <h2>{title}</h2>
+          <button
+            className="fs-icon-button"
+            onClick={onClose}
+            aria-label="Cerrar panel"
+            autoFocus
+          >
+            <X size={20} />
+          </button>
+        </header>
+        <div className="fs-dialog-body">{children}</div>
+      </div>
+    </dialog>
+  );
+}
+function number(value) {
+  return Number(value || 0).toLocaleString("es-CL");
+}
+function dayKey(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Santiago",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(date);
+}
+function formatDate(value, time = false) {
+  if (!value) return "Sin fecha registrada";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Fecha no disponible"
+    : date.toLocaleString("es-CL", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
+        timeZone: "America/Santiago",
+      });
+}
+function formatTime(value) {
+  return new Date(value).toLocaleTimeString("es-CL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Santiago",
+  });
+}
+function isAwaitingPayment(state) {
+  return ["pendiente", "pendiente de pago", "no pagado"].includes(
+    String(state || "").toLowerCase(),
+  );
+}
+function orderIsDelivered(order) {
+  return Boolean(
+    order.entregado ||
+      (order.pedido_items?.length > 0 &&
+        order.pedido_items.every((item) => item.entregado === true)),
+  );
+}
 
 export default Dashboard;

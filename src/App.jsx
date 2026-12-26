@@ -29,7 +29,7 @@ const App = () => {
   const location = useLocation();
 
   // Rutas donde no se debe mostrar el header y el footer
-  const hideHeaderFooter = ["/login", "/register"];
+  const hideHeaderFooter = ["/login", "/register", "/dashboard"];
 
   return (
     <CartProvider>
