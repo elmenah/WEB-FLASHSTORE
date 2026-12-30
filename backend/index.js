@@ -1,5 +1,6 @@
 // Backend para crear orden de pago con Mercado Pago Chile + Zenobank Cripto + PayPal
 const express = require('express');
+const { randomUUID } = require('node:crypto');
 const { MercadoPagoConfig, Preference, Payment } = require('mercadopago');
 const cors = require('cors');
 require('dotenv').config();
@@ -62,39 +63,55 @@ async function notifyN8n(payload) {
     }
 }
 
-async function recordGiftDelivery(itemId, delivery) {
-    const { data, error } = await supabase.from('pedido_items')
-        .update({ entregado: true, delivered_at: delivery.deliveredAt })
-        .eq('id', itemId)
-        .select('id, entregado, delivered_at')
+async function saveGiftHistory(record) {
+    const { data, error } = await supabase.from('gift_deliveries')
+        .upsert(record, { onConflict: record.item_id ? 'item_id' : 'id' })
+        .select('id')
         .single();
     if (error) throw error;
-    if (!data || String(data.id) !== itemId || data.entregado !== true || !data.delivered_at) {
-        throw new Error('Supabase no confirmó la actualización del ítem entregado');
+    if (!data?.id) throw new Error('Supabase no confirmó el registro del regalo');
+    return data;
+}
+
+async function recordGiftDelivery(deliveryKey, delivery) {
+    const itemId = delivery.history.item_id;
+    if (itemId) {
+        const { data, error } = await supabase.from('pedido_items')
+            .update({ entregado: true, delivered_at: delivery.deliveredAt })
+            .eq('id', itemId)
+            .select('id, entregado, delivered_at')
+            .single();
+        if (error) throw error;
+        if (!data || String(data.id) !== itemId || data.entregado !== true || !data.delivered_at) {
+            throw new Error('Supabase no confirmó la actualización del ítem entregado');
+        }
     }
-    confirmedGifts.delete(itemId);
-    uncertainItems.delete(itemId);
-    console.log(`[Bot] Entrega registrada en pedido_items para ítem ${itemId}`);
+
+    const history = await saveGiftHistory(delivery.history);
+    confirmedGifts.delete(deliveryKey);
+    uncertainItems.delete(deliveryKey);
+    console.log(`[Bot] Regalo registrado en historial: ${history.id}`);
     await notifyN8n(delivery.notification);
     return {
         status: 200,
-        body: { ...delivery.result, item_id: itemId, delivery_recorded: true, delivered_at: data.delivered_at },
+        body: { ...delivery.result, item_id: itemId, gift_id: history.id, delivery_recorded: true, delivered_at: delivery.deliveredAt },
     };
 }
 
 async function sendGift(payload, { automatic = false, countFailure = false } = {}) {
     const itemId = payload.item_id == null ? null : String(payload.item_id);
-    if (processingItems.has(itemId)) {
+    const deliveryKey = itemId || `manual:${randomUUID()}`;
+    if (processingItems.has(deliveryKey)) {
         return { status: 409, body: { error: 'El regalo de este pedido ya se está procesando' } };
     }
-    if (uncertainItems.has(itemId) && !confirmedGifts.has(itemId)) {
+    if (uncertainItems.has(deliveryKey) && !confirmedGifts.has(deliveryKey)) {
         return { status: 409, body: { error: 'Revisa si el regalo llegó antes de volver a enviarlo' } };
     }
-    if (itemId) processingItems.add(itemId);
+    processingItems.add(deliveryKey);
 
     try {
-        if (confirmedGifts.has(itemId)) {
-            return await recordGiftDelivery(itemId, confirmedGifts.get(itemId));
+        if (confirmedGifts.has(deliveryKey)) {
+            return await recordGiftDelivery(deliveryKey, confirmedGifts.get(deliveryKey));
         }
         let item;
         if (itemId) {
@@ -111,6 +128,13 @@ async function sendGift(payload, { automatic = false, countFailure = false } = {
             if (automatic && (item.pedidos.estado !== 'Pagado' || item.bot_gift_attempts >= MAX_GIFT_ATTEMPTS)) {
                 return { status: 409, body: { error: 'El ítem no cumple los requisitos para el envío automático' } };
             }
+        }
+
+        // Verificar el registro antes de ejecutar un envío que consume V-Bucks.
+        const { error: historySchemaError } = await supabase.from('gift_deliveries').select('id').limit(0);
+        if (historySchemaError) {
+            console.error('[Bot] Historial de regalos no disponible:', historySchemaError.message);
+            return { status: 503, body: { error: 'El historial de regalos no está disponible. Revisa la conexión y aplica la migración gift_deliveries antes de enviar.' } };
         }
 
         let response;
@@ -143,14 +167,25 @@ async function sendGift(payload, { automatic = false, countFailure = false } = {
                 delivered_at: deliveredAt.toLocaleString('es-CL', { timeZone: 'America/Santiago' }),
                 via: automatic ? (countFailure ? 'Automático (scanner)' : 'Automático (pago)') : 'Manual (admin)',
             };
-            if (itemId) {
-                uncertainItems.add(itemId);
-                const delivery = { deliveredAt: deliveredAt.toISOString(), notification, result: body };
-                confirmedGifts.set(itemId, delivery);
-                return await recordGiftDelivery(itemId, delivery);
-            }
-            await notifyN8n(notification);
-            console.log(`[Bot] Regalo enviado. Ítem del pedido: ${itemId || 'sin pedido'}`);
+            const delivery = {
+                deliveredAt: deliveredAt.toISOString(), notification, result: body,
+                history: {
+                    id: randomUUID(),
+                    item_id: itemId,
+                    pedido_id: item?.pedidos?.id || null,
+                    nombre_producto: notification.producto || 'Regalo Fortnite',
+                    usuario_fortnite: payload.epic_name,
+                    offer_id: payload.offer_id,
+                    pavos: notification.pavos,
+                    delivered_at: deliveredAt.toISOString(),
+                    bot_account_id: body.bot_account_id || null,
+                    bot_display_name: body.bot_used || null,
+                    via: notification.via,
+                },
+            };
+            uncertainItems.add(deliveryKey);
+            confirmedGifts.set(deliveryKey, delivery);
+            return await recordGiftDelivery(deliveryKey, delivery);
         } else {
             const message = String(body.error || '');
             if (itemId && (response.status === 502 || response.status === 504 || /timeout enviando regalo/i.test(message) || !message)) {
@@ -166,10 +201,10 @@ async function sendGift(payload, { automatic = false, countFailure = false } = {
         return { status: response.status, body };
     } catch (error) {
         console.error(`[Bot] Error procesando ítem ${itemId}:`, error.message);
-        if (confirmedGifts.has(itemId)) {
+        if (confirmedGifts.has(deliveryKey)) {
             return { status: 500, body: {
                 error: 'El regalo fue enviado, pero falló el registro de entrega. Se reintentará guardar automáticamente. No vuelvas a enviar el regalo.',
-                gift_sent: true, delivery_recorded: false, item_id: itemId,
+                gift_sent: true, delivery_recorded: false, item_id: itemId, gift_id: confirmedGifts.get(deliveryKey).history.id,
             } };
         }
         const message = uncertainItems.has(itemId)
@@ -177,7 +212,7 @@ async function sendGift(payload, { automatic = false, countFailure = false } = {
             : 'No se pudo consultar o actualizar el pedido';
         return { status: 500, body: { error: message } };
     } finally {
-        if (itemId) processingItems.delete(itemId);
+        processingItems.delete(deliveryKey);
     }
 }
 
@@ -228,9 +263,16 @@ async function scanAndRetryPendingGifts() {
     if (giftScanRunning) return;
     giftScanRunning = true;
     try {
-        for (const itemId of confirmedGifts.keys()) {
-            const result = await sendGift({ item_id: itemId });
-            if (!result.body.success) console.error(`[BotLog][RETRY_SCAN] Registro pendiente para ítem ${itemId}: ${result.body.error}`);
+        for (const [deliveryKey, delivery] of confirmedGifts) {
+            if (processingItems.has(deliveryKey)) continue;
+            processingItems.add(deliveryKey);
+            try {
+                await recordGiftDelivery(deliveryKey, delivery);
+            } catch (error) {
+                console.error(`[BotLog][RETRY_SCAN] Registro pendiente para regalo ${delivery.history.id}: ${error.message}`);
+            } finally {
+                processingItems.delete(deliveryKey);
+            }
         }
         const healthResponse = await fetch(`${BOT_URL}/health`, { signal: AbortSignal.timeout(10_000) });
         if (!healthResponse.ok) throw new Error(`Error consultando el estado del bot (${healthResponse.status})`);
@@ -930,6 +972,24 @@ async function verifyAdmin(req, res) {
     return true;
 }
 
+app.get('/api/bot/history', async (req, res) => {
+    if (!await verifyAdmin(req, res)) return;
+    try {
+        const { data, error } = await supabase.from('gift_deliveries')
+            .select('id, item_id, pedido_id, nombre_producto, usuario_fortnite, offer_id, pavos, delivered_at, bot_account_id, bot_display_name, via')
+            .order('delivered_at', { ascending: false, nullsFirst: false })
+            .limit(30);
+        if (error) throw error;
+        res.json({ history: (data || []).map(gift => ({
+            ...gift,
+            pedidos: { id: gift.pedido_id, username_fortnite: gift.usuario_fortnite },
+        })) });
+    } catch (error) {
+        console.error('[Bot] Error consultando historial de regalos:', error.message);
+        res.status(500).json({ error: 'No se pudo consultar el historial. Verifica la migración gift_deliveries y los logs del backend.' });
+    }
+});
+
 // Marcar/desmarcar un item de pedido como entregado (service key: evita RLS).
 app.post('/api/pedidos/marcar-entregado', async (req, res) => {
     if (!await verifyAdmin(req, res)) return;
@@ -950,12 +1010,19 @@ app.post('/api/pedidos/marcar-entregado', async (req, res) => {
             .from('pedido_items')
             .update(update)
             .eq('id', itemId)
-            .select('id');
+            .select('id, nombre_producto, offer_id, pavos, delivered_at, pedidos(id, username_fortnite)');
         if (error) return res.status(500).json({ error: error.message });
         if (!data || data.length === 0) return res.status(404).json({ error: 'Item no encontrado' });
         if (nuevoEstado) {
+            const item = data[0];
+            if (item.offer_id) await saveGiftHistory({
+                id: randomUUID(), item_id: itemId, pedido_id: item.pedidos?.id || null,
+                nombre_producto: item.nombre_producto || item.offer_id,
+                usuario_fortnite: item.pedidos?.username_fortnite || 'Sin usuario registrado',
+                offer_id: item.offer_id, pavos: item.pavos, delivered_at: item.delivered_at,
+                bot_account_id: null, bot_display_name: null, via: 'Registro manual',
+            });
             uncertainItems.delete(itemId);
-            confirmedGifts.delete(itemId);
         }
         res.json({ success: true, id: data[0].id });
     } catch (e) {

@@ -1,0 +1,73 @@
+#root [data-season="summer"] {
+  --flash-bg: #052737;
+  --flash-panel: #09384a;
+  --flash-line: #236073;
+  --flash-muted: #bfdee3;
+  --flash-yellow: #ffdb65;
+  --lagoon: #65f6df;
+  --coral: #ff9985;
+  --coast: linear-gradient(100deg, #052737 5%, #052737ed 31%, #05273742 74%), url('/Imagenes/verano.svg') 70% 58% / cover;
+  --water: radial-gradient(ellipse 80% 430px at 90% 0, #106777, transparent), var(--flash-bg);
+  background: var(--water);
+}
+[data-season="summer"] .flash-header { background: #042635f5; border-bottom-color: #58efdf47; }
+.flash-page-content .flash-hero::after {
+  background: linear-gradient(90deg,#042735 0%,#042735ec 20%,#0427359c 40%,transparent 65%),linear-gradient(0deg,#052737,transparent 17%);
+}
+.flash-page-content .flash-hero-art { object-position: 70% 52%; }
+.flash-hero-description { color: #fff9ec; text-shadow: 0 1px 5px #042735; }
+.flash-eyebrow, .flash-shop-sidebar .flash-eyebrow, .flash-steps .flash-eyebrow { color: var(--lagoon); }
+.flash-hero .flash-eyebrow { display: inline-flex; align-items: center; gap: 12px; letter-spacing: 2px; }
+.flash-hero .flash-eyebrow::before {
+  content: ''; width: 27px; height: 27px; border-radius: 50%;
+  background: linear-gradient(transparent 57%,#042735 57% 63%,transparent 63% 73%,#042735 73% 80%,transparent 80%), linear-gradient(#ffe574,#ff7768);
+}
+.flash-button, .flash-card-arrow, .flash-product-add { border-radius: 24px; }
+.flash-button-secondary { background: #073244cf; border-color: #83dcd6; }
+.flash-trust { background: #073445; }
+.flash-trust svg, .flash-featured-info p, .flash-product-copy p, .flash-section-heading > a { color: var(--lagoon); }
+.flash-trust small { color: var(--flash-muted); }
+.flash-featured-card, .flash-product-card, .flash-services a, .flash-included-grid article {
+  background: linear-gradient(145deg,#11485c,#082f42);
+  border-color: #286075; border-radius: 18px;
+}
+.flash-featured-card:hover, .flash-product-card:hover { border-color: var(--lagoon); }
+.flash-product-image, .flash-detail-art {
+  background: radial-gradient(ellipse at center,var(--product-accent,#16798d),#073448 90%);
+}
+.flash-featured-grid .flash-featured-image { background: radial-gradient(ellipse at top,#19b7b6,#06485c); }
+.flash-featured-grid .flash-featured-card:nth-child(even) .flash-featured-image { background: radial-gradient(ellipse at top,#ff9c78,#813c62); }
+.flash-steps, .flash-cart, .flash-cart-footer, .flash-checkout .flash-checkout-form, .flash-checkout .flash-checkout-summary,
+.flash-checkout-mobile-summary > div, .flash-checkout-payment .bg-white\/10 { background: var(--flash-panel); border-color: var(--flash-line); }
+.flash-footer { background: #031e2c; border-top: 3px solid #28cabe; }
+.flash-shop, .flash-detail, .flash-checkout, .flash-checkout-payment { background: var(--water); }
+.flash-shop-heading {
+  margin-block: 24px; padding: clamp(22px,3vw,46px); border-radius: 24px; background: var(--coast);
+}
+.flash-shop-heading > div > p:last-child { color: white; }
+.flash-shop-note { background: #042937ed; border-color: #ffe0a3a6; }
+.flash-shop-note span, .flash-checkout-heading .inline-block > span { color: var(--coral); }
+.flash-search, .flash-shop-filters :is(input,select), .flash-category-select select,
+.flash-checkout-fields :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { background: #042635; border-color: #367288; color: white; }
+.flash-shop-sidebar button[aria-pressed=true] { color: var(--lagoon); background: #16d8bf24; }
+[data-season="summer"] #main-content > :is(.bg-gray-900,.from-gray-900,[class~="bg-[#0a0e1a]"]) { background: var(--water); }
+[data-season="summer"] #main-content > .bg-gray-900:has(input[type=password]) {
+  background: linear-gradient(#04273555,#04273596), url('/Imagenes/verano.svg') 72% center / cover;
+}
+[data-season="summer"] section.bg-gray-900 { background-color: var(--flash-bg); }
+[data-season="summer"] section.relative:has(h1) { border-bottom: 4px solid var(--lagoon); }
+[data-season="summer"] section.relative.from-gray-900:has(h1) { background: var(--coast); }
+[data-season="summer"] #main-content > .from-green-200 { background: linear-gradient(150deg,#fff1c0,#96f4e8); }
+[data-season="summer"] .bg-gray-800 { background-color: var(--flash-panel); }
+[data-season="summer"] .bg-gray-700 { background-color: #124c60; }
+[data-season="summer"] form button[type=submit]:is(.bg-blue-500,.bg-blue-600,.bg-green-500,.bg-green-600) {
+  background: var(--flash-yellow); color: #052737; border-radius: 24px;
+}
+@media (max-width: 760px) {
+  .flash-page-content .flash-hero::after { background: linear-gradient(#052737 43%,transparent 64%,transparent 90%,#052737); }
+  .flash-page-content .flash-hero-art { object-position: 77% center; height: 52%; }
+  .flash-hero .flash-eyebrow { font-size: 9px; letter-spacing: 1.5px; }
+  .flash-hero-content { padding-bottom: 260px; }
+  .flash-hero .flash-button { padding: 13px 15px; gap: 6px; font-size: 12px; }
+  .flash-shop-heading { background: linear-gradient(110deg,#042735fa,#04273566),url('/Imagenes/verano.svg') 77% center / cover; }
+}

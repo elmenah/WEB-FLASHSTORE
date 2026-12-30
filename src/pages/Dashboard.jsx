@@ -362,14 +362,15 @@ const Dashboard = () => {
         }),
       });
       setBotMsg(data.message || data.error || "Solicitud enviada");
-      if (data.success) {
+      if (data.success || data.gift_sent) {
         setRegaloEpicName("");
         setRegaloSelectedItem(null);
         const botNombre = botStats.find(
           (b) => b.account_id === selectedBotId,
         )?.display_name;
         await sincronizarGifts(selectedBotId, botNombre);
-        await cargarBotStats();
+        await Promise.all([cargarBotStats(), cargarHistorialGifts()]);
+        if (data.gift_sent && !data.delivery_recorded) setBotMsg(data.error);
       }
     } catch (e) {
       setBotMsg("Error enviando regalo");
@@ -478,17 +479,10 @@ const Dashboard = () => {
   const cargarHistorialGifts = async () => {
     setHistorialLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("pedido_items")
-        .select(
-          "id, nombre_producto, delivered_at, pedidos!inner(id, username_fortnite, estado, created_at)",
-        )
-        .eq("entregado", true)
-        .not("offer_id", "is", null)
-        .order("delivered_at", { ascending: false, nullsFirst: false })
-        .limit(30);
-      if (error) throw error;
-      setGiftHistory(data || []);
+      const data = await botFetch("/api/bot/history");
+      if (data.error) throw new Error(data.error);
+      if (!Array.isArray(data.history)) throw new Error("Respuesta de historial inválida");
+      setGiftHistory(data.history);
     } catch (e) {
       console.error("Error cargando historial:", e);
       setBotMsg(`No se pudo actualizar el historial: ${e.message}`);
@@ -2144,7 +2138,7 @@ const Dashboard = () => {
                           <p>
                             {tabComando === "pendientes"
                               ? "Regalos de pedidos pagados que aún no están registrados como entregados."
-                              : "Últimas 30 entregas registradas en la tienda."}
+                              : "Últimas 30 entregas registradas, con pedido o envío directo."}
                           </p>
                         </div>
                         <div className="fs-inline-actions">
@@ -2213,7 +2207,7 @@ const Dashboard = () => {
                                   {item.pedidos?.username_fortnite ||
                                     "Sin usuario"}
                                 </span>
-                                <button
+                                {item.pedidos?.id ? <button
                                   className="fs-text-button"
                                   onClick={() => {
                                     setTabActivo("pedidos");
@@ -2222,10 +2216,12 @@ const Dashboard = () => {
                                 >
                                   Pedido #
                                   {String(item.pedidos?.id || "").slice(0, 8)}
-                                </button>
+                                </button> : <span>Envío directo</span>}
                                 {item.pavos > 0 && (
                                   <span>{number(item.pavos)} V-Bucks</span>
                                 )}
+                                {tabComando === "historial" && item.bot_display_name && <span>Bot: {item.bot_display_name}</span>}
+                                {tabComando === "historial" && item.via && <span>{item.via}</span>}
                               </div>
                               {tabComando === "historial" ? (
                                 <small>

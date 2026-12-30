@@ -26,13 +26,12 @@ export default function Home() {
   }, []);
   return <div className="flash-home">
     <section className="flash-hero">
-      <img className="flash-hero-art" src="/Imagenes/flash-hero.webp" alt="" fetchPriority="high" />
+      <img className="flash-hero-art" src="/Imagenes/verano.svg" alt="" fetchPriority="high" />
       <div className="flash-container flash-hero-content">
-        <p className="flash-eyebrow">FORTNITE · SKINS Y PASES</p>
+        <p className="flash-eyebrow">FORTNITE · EDICIÓN DE VERANO</p>
         <h1>Bienvenido a<br /><em>Tio Flashstore</em></h1>
         <p className="flash-hero-description"><strong>Tu tienda confiable de skins, lotes y pases de Fortnite</strong></p>
         <div className="flash-actions"><Link className="flash-button" to="/shop">Explorar tienda <ArrowRight size={20} /></Link><a className="flash-button flash-button-secondary" href="#como-comprar">Cómo comprar</a></div>
-        <p className="flash-hero-caption">TU ESTILO. TU SIGUIENTE NIVEL.</p>
       </div>
     </section>
     <div className="flash-trust"><div className="flash-container"><span><Zap /> Entrega automática</span><Link to="/metodos-de-pago"><ShieldCheck /> Métodos de pago seguros</Link><a href="https://instagram.com/tioflashstore" target="_blank" rel="noreferrer"><Headphones /> Soporte personalizado</a><small>JUEGA DIFERENTE.</small></div></div>

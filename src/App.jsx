@@ -33,7 +33,7 @@ const App = () => {
 
   return (
     <CartProvider>
-      <div className="min-h-screen flex flex-col bg-gray-900 text-white">
+      <div data-season={location.pathname === '/dashboard' ? undefined : 'summer'} className="min-h-screen flex flex-col bg-gray-900 text-white">
         {/* Mostrar el header solo si no estamos en login o register */}
         {!hideHeaderFooter.includes(location.pathname) && <Header />}
         <main id="main-content" className={hideHeaderFooter.includes(location.pathname) ? "flex-grow" : "flex-grow flash-page-content"}>
